@@ -5,12 +5,9 @@
 
 typedef struct HotReload HotReload;
 
-/* Watches project Lua (root/blocks/themes) and ~/.harness/{themes,ui}. */
-HotReload *hot_reload_new(const char *project_lua_dir,
-                          const char *project_blocks_dir,
-                          const char *project_themes_dir,
-                          const char *home_themes_dir,
-                          const char *home_ui_dir,
+/* Watches lua_dir (+ subdirs) and harness_dir/{themes,shapes,fonts,icons,motion,ui}. */
+HotReload *hot_reload_new(const char *lua_dir,
+                          const char *harness_dir,
                           void (*on_change)(void *userdata),
                           void *userdata);
 

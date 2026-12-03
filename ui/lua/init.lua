@@ -3,7 +3,7 @@
 -- C host (ui/src/lua_bridge.c) per ui/include/lua_api.h.
 
 local State   = require("state")
-local Theme   = require("theme")
+local Style   = require("style")
 local Ipc     = require("ipc")
 local Layout  = require("layout")
 local Palette = require("palette")
@@ -37,16 +37,32 @@ local function on_key(ev)
   local data = State.get()
   local key = tostring(ev.key or ""):lower()
 
-  if key == "k" and is_ctrl(ev.mods) then
-    data.palette_open = true
-    data.palette_query = ""
-    data.palette_index = 1
-    return
+  if is_ctrl(ev.mods) then
+    if key == "k" then
+      data.palette_open = not data.palette_open
+      data.palette_query = ""
+      data.palette_index = 1
+      data.style_open = false
+      data.create_modal = false
+      if ui and ui.focus then
+        pcall(ui.focus, data.palette_open and "palette_input" or "composer")
+      end
+      return
+    elseif key == "b" then
+      data.rail_collapsed = not data.rail_collapsed
+      return
+    elseif key == "," or key == "comma" then
+      data.style_open = not data.style_open
+      data.palette_open = false
+      data.create_modal = false
+      return
+    end
   end
 
   if data.palette_open then
     if key == "escape" then
       data.palette_open = false
+      if ui and ui.focus then pcall(ui.focus, "composer") end
       return
     elseif key == "up" then
       Palette.move(data, -1)
@@ -54,13 +70,17 @@ local function on_key(ev)
     elseif key == "down" then
       Palette.move(data, 1)
       return
-    elseif key == "return" or key == "enter" or key == "kp_enter" then
+    elseif key == "return" or key == "enter" or key == "keypad enter" then
       Palette.activate(data)
       return
     end
   elseif key == "escape" then
     if data.create_modal then
       data.create_modal = false
+      if ui and ui.focus then pcall(ui.focus, "composer") end
+    elseif data.style_open then
+      data.style_open = false
+      if ui and ui.focus then pcall(ui.focus, "composer") end
     else
       data.inspector = false
     end
@@ -68,8 +88,9 @@ local function on_key(ev)
 end
 
 function harness.on_init()
-  Theme.init()
+  Style.init()
   Ipc.init()
+  if ui and ui.focus then pcall(ui.focus, "composer") end
   if Ipc.is_connected() then
     Ipc.send("channel.list", {})
     Ipc.send("bot.list", {})
@@ -99,7 +120,7 @@ function harness.on_ipc_message(raw_json_line)
 end
 
 function harness.on_reload()
-  Theme.reload()
+  Style.reload()
   if Ipc.is_connected() then
     Ipc.send("channel.list", {})
     Ipc.send("bot.list", {})

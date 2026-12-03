@@ -1,6 +1,7 @@
 CC      ?= cc
 CFLAGS  ?= -std=c99 -Wall -Wextra -Werror -O2 -Iui/include -Iui/vendor/clay
 GO      ?= go
+PREFIX  ?= /usr/local
 BIN_DIR := bin
 
 CLAY_H        := ui/vendor/clay/clay.h
@@ -11,7 +12,7 @@ UI_SRCS       := $(wildcard ui/src/*.c)
 LUA_PKG := $(shell pkg-config --exists luajit && echo luajit || (pkg-config --exists lua5.4 && echo lua5.4 || echo lua))
 SDL3_TTF_PKG := $(shell pkg-config --exists sdl3-ttf && echo sdl3-ttf || (pkg-config --exists SDL3_ttf && echo SDL3_ttf || echo sdl3-ttf))
 
-.PHONY: all daemon ui vendor-clay test test-daemon test-lua clean check-ui-deps
+.PHONY: all daemon ui vendor-clay test test-daemon test-lua cross-daemon e2e install uninstall clean check-ui-deps
 
 all: daemon ui
 
@@ -41,18 +42,37 @@ ui: $(BIN_DIR) check-ui-deps
 test: test-daemon test-lua
 
 test-daemon:
-	cd daemon && $(GO) test -race ./...
+	cd daemon && $(GO) test -count=1 -race ./... && $(GO) vet ./...
 
 test-lua:
 	@if command -v luajit >/dev/null 2>&1; then \
 		for f in $$(find ui/lua -name '*.lua'); do luajit -bl "$$f" >/dev/null || exit 1; done; \
 		echo "LuaJIT syntax check OK"; \
+		luajit ui/lua/test_smoke.lua; \
 	elif command -v luac >/dev/null 2>&1; then \
 		for f in $$(find ui/lua -name '*.lua'); do luac -p "$$f" || exit 1; done; \
 		echo "Lua syntax check OK"; \
 	else \
 		echo "Skipping Lua check: no luajit or luac found"; \
 	fi
+
+cross-daemon:
+	cd daemon && GOOS=windows GOARCH=amd64 $(GO) build ./...
+	cd daemon && GOOS=darwin GOARCH=arm64 $(GO) build ./...
+	@echo "Cross-platform daemon build OK (windows/amd64, darwin/arm64)"
+
+e2e: all
+	bash bash/e2e_test.sh
+
+install: all
+	install -d "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/harness/lua"
+	install -m 755 $(BIN_DIR)/harnessd "$(DESTDIR)$(PREFIX)/bin/harnessd"
+	install -m 755 $(BIN_DIR)/harness-ui "$(DESTDIR)$(PREFIX)/bin/harness-ui"
+	cp -R ui/lua/. "$(DESTDIR)$(PREFIX)/share/harness/lua/"
+
+uninstall:
+	rm -f "$(DESTDIR)$(PREFIX)/bin/harnessd" "$(DESTDIR)$(PREFIX)/bin/harness-ui"
+	rm -rf "$(DESTDIR)$(PREFIX)/share/harness/lua"
 
 clean:
 	rm -rf $(BIN_DIR)

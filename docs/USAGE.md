@@ -13,17 +13,27 @@ make daemon
 # Terminal 2 — the desktop UI (SDL3 + Clay + LuaJIT)
 make ui
 ./bin/harness-ui
+
+# Or install system-wide (binaries + Lua UI into $(PREFIX)/share/harness/lua)
+sudo make install
+harnessd &
+harness-ui
 ```
 
-The UI connects to `harnessd` automatically. The left-rail dot turns green
-when connected. All state lives under `~/.harness/`:
+When installed outside the repo, `harness-ui` resolves Lua scripts from `$HARNESS_LUA_DIR`, `./ui/lua`, `<exe_dir>/../share/harness/lua`, or `/usr/local/share/harness/lua`.
 
-```
+The UI connects to `harnessd` automatically. The rail indicator turns `ONLINE` when connected. All runtime state lives under `~/.harness/`:
+
+```text
 ~/.harness/
   harness.db          # SQLite (WAL)
   harnessd.sock       # IPC socket
   bots/<name>/        # bot.toml + system.md
   themes/<name>.lua   # user theme overrides (hot-reloaded)
+  shapes/<name>.lua   # user shape/geometry packs (hot-reloaded)
+  fonts/<name>.lua    # user font stacks (hot-reloaded)
+  icons/<name>.lua    # user icon packs (hot-reloaded)
+  motion/<name>.lua   # user motion profiles (hot-reloaded)
   ui/                 # user Lua UI overrides (hot-reloaded)
 ```
 
@@ -97,12 +107,14 @@ one. Triggers can make a bot speak without a mention.
 | Shortcut | Action |
 | --- | --- |
 | `Cmd/Ctrl + K` | Open the command palette |
+| `Cmd/Ctrl + B` | Collapse / expand the left rail |
+| `Cmd/Ctrl + ,` | Open the 5-pillar Appearance Customizer |
 | `↑` / `↓` | Move selection in the palette |
 | `Enter` | Select palette item / send message |
 | `Shift + Enter` | Newline in the composer |
+| `Cmd/Ctrl + V` | Paste clipboard into focused input |
 | `Esc` | Close palette / modal / inspector |
 
-## 7. Theming
+## 7. Theming & Modular Customization
 
-See `docs/THEMING.md`. Edit `~/.harness/themes/<name>.lua` and it hot-reloads
-in under 10 ms; theme and density choices persist across reloads.
+See `docs/THEMING.md`. Edit or drop files into `~/.harness/{themes,shapes,fonts,icons,motion}/` and changes hot-reload in under 10 ms; all 5 pillar selections and density persist across reloads.

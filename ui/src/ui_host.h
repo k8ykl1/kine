@@ -13,14 +13,20 @@ extern "C" {
 typedef struct IpcClient IpcClient;
 typedef struct HotReload HotReload;
 
+#define HARNESS_FONT_SLOTS 12
+
 /* Opaque in lua_api.h; the concrete definition lives here (ui/src ownership). */
 struct HarnessUIHost {
     lua_State *L;
     SDL_Window *window;
     SDL_Renderer *renderer;
-    TTF_Font *font_sans;
-    TTF_Font *font_mono;
     TTF_TextEngine *text_engine;
+
+    char font_paths[HARNESS_FONT_SLOTS][512];
+    uint32_t font_gen;
+    float display_scale;
+    float pixel_density;
+    bool vsync_enabled;
 
     IpcClient *ipc;
     HotReload *hot_reload;
@@ -31,11 +37,9 @@ struct HarnessUIHost {
     char *clipboard_tmp;
 
     char home_dir[1024];
+    char lua_dir[1024];
     char platform[16];
 };
-
-extern uint16_t g_harness_font_sans_id;
-extern uint16_t g_harness_font_mono_id;
 
 extern const HarnessHostVTable g_harness_vtable;
 

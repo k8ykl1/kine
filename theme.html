@@ -1,0 +1,3134 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="oscilloscope">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TETHER — C99 + Go + LuaJIT Agent Harness · 10-Identity Design Explorer</title>
+  <!-- Google Fonts for all 10 Design Identities -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Fira+Code:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;700;800&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=VT323&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. BASE RESET & DEFAULT TOKENS
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #060A07;
+      --surface: #0C130E;
+      --surface-alt: #101A13;
+      --text: #D7F9E1;
+      --text-muted: #70A07E;
+      --accent: #00FF66;
+      --accent-2: #FFB800;
+      --accent-3: #00E5FF;
+      --border: #1D3525;
+      --border-width: 1px;
+      --radius: 0px;
+      --radius-pill: 0px;
+      --shadow: none;
+      --shadow-hover: 0 0 20px rgba(0, 255, 102, 0.25);
+      --font-display: 'VT323', monospace;
+      --font-body: 'JetBrains Mono', monospace;
+      --font-mono: 'JetBrains Mono', monospace;
+      --ease: steps(4, end);
+      --dur: 160ms;
+      --btn-text: #060A07;
+      --code-bg: #040705;
+      --code-text: #D7F9E1;
+      --pill-bg: rgba(0, 255, 102, 0.09);
+      --pill-border: #23472F;
+      --pill-text: #00FF66;
+      --syn-kw: #00FF66;
+      --syn-fn: #FFB800;
+      --syn-str: #7CE8A5;
+      --syn-cm: #517A5E;
+      --syn-num: #00E5FF;
+    }
+
+    /* ==========================================================================
+       2. THE 10 RADICALLY DISTINCT DESIGN IDENTITIES
+       ========================================================================== */
+
+    /* 1. OSCILLOSCOPE — Phosphor Silicon Brutalism (Dark) */
+    [data-theme="oscilloscope"] {
+      --bg: #060A07;
+      --surface: #0B120D;
+      --surface-alt: #101A13;
+      --text: #D7F9E1;
+      --text-muted: #6C9B7B;
+      --accent: #00FF66;
+      --accent-2: #FFB800;
+      --accent-3: #00E5FF;
+      --border: #1D3525;
+      --border-width: 1px;
+      --radius: 0px;
+      --radius-pill: 0px;
+      --shadow: inset 0 0 0 1px rgba(0, 255, 102, 0.08);
+      --shadow-hover: 0 0 22px rgba(0, 255, 102, 0.28);
+      --font-display: 'VT323', monospace;
+      --font-body: 'JetBrains Mono', monospace;
+      --font-mono: 'JetBrains Mono', monospace;
+      --ease: steps(4, end);
+      --dur: 150ms;
+      --btn-text: #060A07;
+      --code-bg: #040705;
+      --code-text: #D7F9E1;
+      --pill-bg: rgba(0, 255, 102, 0.09);
+      --pill-border: #23472F;
+      --pill-text: #00FF66;
+      --syn-kw: #00FF66;
+      --syn-fn: #FFB800;
+      --syn-str: #8BF9B5;
+      --syn-cm: #4E7A5C;
+      --syn-num: #00E5FF;
+    }
+
+    /* 2. ATELIER CAD — Swiss Architectural Blueprint (Light) */
+    [data-theme="atelier"] {
+      --bg: #F4F5F7;
+      --surface: #FFFFFF;
+      --surface-alt: #ECEFF3;
+      --text: #0B2545;
+      --text-muted: #4E637C;
+      --accent: #E63946;
+      --accent-2: #0B2545;
+      --accent-3: #1D63DC;
+      --border: #C4CEDB;
+      --border-width: 1px;
+      --radius: 2px;
+      --radius-pill: 2px;
+      --shadow: none;
+      --shadow-hover: none;
+      --font-display: 'Space Grotesk', sans-serif;
+      --font-body: 'Space Grotesk', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --dur: 240ms;
+      --btn-text: #FFFFFF;
+      --code-bg: #F0F3F7;
+      --code-text: #0B2545;
+      --pill-bg: #FFFFFF;
+      --pill-border: #0B2545;
+      --pill-text: #0B2545;
+      --syn-kw: #E63946;
+      --syn-fn: #1D63DC;
+      --syn-str: #0F766E;
+      --syn-cm: #6B7D92;
+      --syn-num: #B45309;
+    }
+
+    /* 3. SYNAPSE BIO — Bioluminescent Organic Swarm (Dark) */
+    [data-theme="synapse"] {
+      --bg: #050914;
+      --surface: rgba(14, 24, 46, 0.68);
+      --surface-alt: rgba(20, 34, 64, 0.72);
+      --text: #E6F8FF;
+      --text-muted: #84A9C0;
+      --accent: #00F0D0;
+      --accent-2: #C084FC;
+      --accent-3: #38BDF8;
+      --border: rgba(0, 240, 208, 0.24);
+      --border-width: 1px;
+      --radius: 24px;
+      --radius-pill: 999px;
+      --shadow: 0 14px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(0, 240, 208, 0.16);
+      --shadow-hover: 0 18px 50px rgba(0, 240, 208, 0.2);
+      --font-display: 'Outfit', sans-serif;
+      --font-body: 'Outfit', sans-serif;
+      --font-mono: 'Fira Code', monospace;
+      --ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --dur: 380ms;
+      --btn-text: #04101A;
+      --code-bg: rgba(4, 10, 24, 0.85);
+      --code-text: #E6F8FF;
+      --pill-bg: rgba(0, 240, 208, 0.1);
+      --pill-border: rgba(0, 240, 208, 0.36);
+      --pill-text: #00F0D0;
+      --syn-kw: #C084FC;
+      --syn-fn: #00F0D0;
+      --syn-str: #7DD3FC;
+      --syn-cm: #5B7894;
+      --syn-num: #F472B6;
+    }
+
+    /* 4. CHASSIS TE-01 — Tactile Hardware / Neo-Brutalist (Light) */
+    [data-theme="chassis"] {
+      --bg: #EBE8E0;
+      --surface: #FBF9F4;
+      --surface-alt: #E2DED3;
+      --text: #18181B;
+      --text-muted: #4E4E56;
+      --accent: #FF4F00;
+      --accent-2: #FFD600;
+      --accent-3: #18181B;
+      --border: #18181B;
+      --border-width: 2.5px;
+      --radius: 6px;
+      --radius-pill: 6px;
+      --shadow: 4px 4px 0px #18181B;
+      --shadow-hover: 6px 6px 0px #18181B;
+      --font-display: 'Archivo Black', sans-serif;
+      --font-body: 'Space Mono', monospace;
+      --font-mono: 'Space Mono', monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur: 140ms;
+      --btn-text: #FFFFFF;
+      --code-bg: #18181B;
+      --code-text: #F4F2EC;
+      --pill-bg: #FFD600;
+      --pill-border: #18181B;
+      --pill-text: #18181B;
+      --syn-kw: #FF4F00;
+      --syn-fn: #FFD600;
+      --syn-str: #6EE7B7;
+      --syn-cm: #8E8E98;
+      --syn-num: #60A5FA;
+    }
+
+    /* 5. NOCTURNE LUX — Avant-Garde Editorial Monograph (Dark) */
+    [data-theme="nocturne"] {
+      --bg: #0C0B0A;
+      --surface: #141210;
+      --surface-alt: #1A1714;
+      --text: #F2ECE1;
+      --text-muted: #9E9484;
+      --accent: #C8A96E;
+      --accent-2: #F2ECE1;
+      --accent-3: #8F7444;
+      --border: rgba(200, 169, 110, 0.25);
+      --border-width: 1px;
+      --radius: 2px;
+      --radius-pill: 999px;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      --shadow-hover: 0 24px 60px rgba(200, 169, 110, 0.14);
+      --font-display: 'Instrument Serif', serif;
+      --font-body: 'IBM Plex Mono', monospace;
+      --font-mono: 'IBM Plex Mono', monospace;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --dur: 520ms;
+      --btn-text: #0C0B0A;
+      --code-bg: #090807;
+      --code-text: #F2ECE1;
+      --pill-bg: rgba(200, 169, 110, 0.08);
+      --pill-border: rgba(200, 169, 110, 0.35);
+      --pill-text: #C8A96E;
+      --syn-kw: #C8A96E;
+      --syn-fn: #F2ECE1;
+      --syn-str: #D4B883;
+      --syn-cm: #6E6558;
+      --syn-num: #E2C792;
+    }
+
+    /* 6. KINETIC RISO — Risograph Zine / Indie Print Punk (Light) */
+    [data-theme="riso"] {
+      --bg: #F7F1E1;
+      --surface: #FFFDF7;
+      --surface-alt: #EFE6D1;
+      --text: #151519;
+      --text-muted: #4C4A52;
+      --accent: #FF2E63;
+      --accent-2: #0047FF;
+      --accent-3: #151519;
+      --border: #151519;
+      --border-width: 2px;
+      --radius: 3px;
+      --radius-pill: 3px;
+      --shadow: 3px 3px 0px #FF2E63, -2px -2px 0px #0047FF;
+      --shadow-hover: 5px 5px 0px #FF2E63, -3px -3px 0px #0047FF;
+      --font-display: 'Syne', sans-serif;
+      --font-body: 'Space Mono', monospace;
+      --font-mono: 'Space Mono', monospace;
+      --ease: cubic-bezier(0.34, 1.4, 0.64, 1);
+      --dur: 190ms;
+      --btn-text: #FFFFFF;
+      --code-bg: #151519;
+      --code-text: #F7F1E1;
+      --pill-bg: #FFFDF7;
+      --pill-border: #151519;
+      --pill-text: #151519;
+      --syn-kw: #FF2E63;
+      --syn-fn: #4D88FF;
+      --syn-str: #FFE66D;
+      --syn-cm: #8A8694;
+      --syn-num: #00F5D4;
+    }
+
+    /* 7. AERO CRYSTAL — Frutiger Aero / Translucent Liquid Chrome (Light) */
+    [data-theme="aero"] {
+      --bg: #CDEEFF;
+      --surface: rgba(255, 255, 255, 0.72);
+      --surface-alt: rgba(235, 248, 255, 0.8);
+      --text: #0A2E4D;
+      --text-muted: #3A6485;
+      --accent: #0088EE;
+      --accent-2: #00C978;
+      --accent-3: #00B4D8;
+      --border: rgba(255, 255, 255, 0.88);
+      --border-width: 1.5px;
+      --radius: 20px;
+      --radius-pill: 999px;
+      --shadow: 0 12px 32px rgba(0, 110, 200, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      --shadow-hover: 0 16px 38px rgba(0, 136, 238, 0.26), inset 0 2px 0 #FFFFFF;
+      --font-display: 'Plus Jakarta Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --ease: cubic-bezier(0.25, 1, 0.5, 1);
+      --dur: 300ms;
+      --btn-text: #FFFFFF;
+      --code-bg: rgba(10, 46, 77, 0.92);
+      --code-text: #EBF8FF;
+      --pill-bg: linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(208,238,255,0.85) 100%);
+      --pill-border: rgba(0, 136, 238, 0.35);
+      --pill-text: #005FA8;
+      --syn-kw: #38BDF8;
+      --syn-fn: #00E59B;
+      --syn-str: #BAE6FD;
+      --syn-cm: #7DA3C0;
+      --syn-num: #FDE047;
+    }
+
+    /* 8. TACTICAL HUD — Avionics & Orbital Mil-Spec Telemetry (Dark) */
+    [data-theme="tactical"] {
+      --bg: #060A0D;
+      --surface: #0C1318;
+      --surface-alt: #101A21;
+      --text: #E2EEF5;
+      --text-muted: #7C95A6;
+      --accent: #FFB000;
+      --accent-2: #34D399;
+      --accent-3: #FF3B30;
+      --border: #253846;
+      --border-width: 1px;
+      --radius: 0px;
+      --radius-pill: 0px;
+      --shadow: inset 0 0 0 1px rgba(255, 176, 0, 0.08);
+      --shadow-hover: 0 0 18px rgba(255, 176, 0, 0.22);
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-body: 'Share Tech Mono', monospace;
+      --font-mono: 'Share Tech Mono', monospace;
+      --ease: cubic-bezier(0.1, 0.9, 0.2, 1);
+      --dur: 160ms;
+      --btn-text: #060A0D;
+      --code-bg: #04070A;
+      --code-text: #E2EEF5;
+      --pill-bg: rgba(255, 176, 0, 0.1);
+      --pill-border: rgba(255, 176, 0, 0.45);
+      --pill-text: #FFB000;
+      --syn-kw: #FFB000;
+      --syn-fn: #34D399;
+      --syn-str: #93C5FD;
+      --syn-cm: #587284;
+      --syn-num: #FF3B30;
+    }
+
+    /* 9. SUMI-E ZEN — Washi Paper & Brush Calligraphic Minimalism (Light) */
+    [data-theme="sumi"] {
+      --bg: #F1EDE4;
+      --surface: #FAF7F0;
+      --surface-alt: #EAE4D7;
+      --text: #1A1917;
+      --text-muted: #6E685E;
+      --accent: #C8352B;
+      --accent-2: #1A1917;
+      --accent-3: #7D776D;
+      --border: #CFC8BA;
+      --border-width: 1px;
+      --radius: 1px;
+      --radius-pill: 1px;
+      --shadow: 0 6px 24px rgba(26, 25, 23, 0.05);
+      --shadow-hover: 0 10px 28px rgba(26, 25, 23, 0.09);
+      --font-display: 'Cormorant Garamond', serif;
+      --font-body: 'IBM Plex Mono', monospace;
+      --font-mono: 'IBM Plex Mono', monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur: 460ms;
+      --btn-text: #FAF7F0;
+      --code-bg: #EFEAE0;
+      --code-text: #1A1917;
+      --pill-bg: transparent;
+      --pill-border: #1A1917;
+      --pill-text: #1A1917;
+      --syn-kw: #C8352B;
+      --syn-fn: #1A1917;
+      --syn-str: #4A5D4E;
+      --syn-cm: #8B8479;
+      --syn-num: #9A3412;
+    }
+
+    /* 10. VAPOR HYPER-GRID — Outrun / Retro-3D Wireframe Arcade (Dark) */
+    [data-theme="vapor"] {
+      --bg: #0B0318;
+      --surface: rgba(22, 8, 46, 0.84);
+      --surface-alt: rgba(34, 12, 68, 0.88);
+      --text: #F8E8FF;
+      --text-muted: #B68EE0;
+      --accent: #FF2A85;
+      --accent-2: #00F5FF;
+      --accent-3: #FFD23F;
+      --border: rgba(0, 245, 255, 0.42);
+      --border-width: 1.5px;
+      --radius: 4px;
+      --radius-pill: 4px;
+      --shadow: 0 0 16px rgba(255, 42, 133, 0.25), inset 0 0 12px rgba(0, 245, 255, 0.12);
+      --shadow-hover: 0 0 26px rgba(0, 245, 255, 0.4), 0 0 16px rgba(255, 42, 133, 0.35);
+      --font-display: 'Orbitron', sans-serif;
+      --font-body: 'Fira Code', monospace;
+      --font-mono: 'Fira Code', monospace;
+      --ease: cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      --dur: 220ms;
+      --btn-text: #0B0318;
+      --code-bg: #070211;
+      --code-text: #F8E8FF;
+      --pill-bg: rgba(255, 42, 133, 0.15);
+      --pill-border: #FF2A85;
+      --pill-text: #00F5FF;
+      --syn-kw: #FF2A85;
+      --syn-fn: #00F5FF;
+      --syn-str: #FFD23F;
+      --syn-cm: #7A5C9E;
+      --syn-num: #FF7EDB;
+    }
+
+    /* ==========================================================================
+       3. GLOBAL LAYOUT & THEME-SPECIFIC BACKDROPS
+       ========================================================================== */
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+      transition: background-color 300ms ease, color 300ms ease;
+    }
+
+    /* Oscilloscope CRT Scanlines */
+    [data-theme="oscilloscope"] body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.18) 0px,
+        rgba(0, 0, 0, 0.18) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      opacity: 0.55;
+    }
+
+    /* Atelier CAD Drafting Grid */
+    [data-theme="atelier"] body {
+      background-image:
+        linear-gradient(to right, rgba(11, 37, 69, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(11, 37, 69, 0.055) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    /* Synapse Bio Floating Glow Orbs */
+    .ambient-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .synapse-orbs, .aero-bubbles, .vapor-horizon {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 500ms ease;
+    }
+    [data-theme="synapse"] .synapse-orbs { opacity: 1; }
+    [data-theme="aero"] .aero-bubbles { opacity: 1; }
+    [data-theme="vapor"] .vapor-horizon { opacity: 1; }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      animation: orbFloat 14s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 420px; height: 420px; background: radial-gradient(circle, rgba(0, 240, 208, 0.2), transparent 70%); top: -90px; left: -70px; }
+    .orb-2 { width: 500px; height: 500px; background: radial-gradient(circle, rgba(192, 132, 252, 0.18), transparent 70%); bottom: -120px; right: -80px; animation-delay: -5s; }
+    .orb-3 { width: 320px; height: 320px; background: radial-gradient(circle, rgba(56, 189, 248, 0.15), transparent 70%); top: 45%; left: 52%; animation-delay: -9s; }
+    @keyframes orbFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(34px, -26px) scale(1.08); }
+    }
+
+    /* Aero Sky Gradient + Glossy Bubbles */
+    [data-theme="aero"] body {
+      background: linear-gradient(165deg, #DCF2FF 0%, #B9E4FF 55%, #D2F7EC 100%);
+      background-attachment: fixed;
+    }
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(255,255,255,0.18) 55%, rgba(0,136,238,0.12) 100%);
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: inset 0 -6px 14px rgba(0, 136, 238, 0.12);
+      animation: orbFloat 16s ease-in-out infinite alternate;
+    }
+    .b-1 { width: 180px; height: 180px; top: 8%; right: 6%; }
+    .b-2 { width: 110px; height: 110px; top: 55%; left: 4%; animation-delay: -4s; }
+    .b-3 { width: 220px; height: 220px; bottom: 6%; right: 14%; animation-delay: -8s; }
+
+    /* Chassis TE-01 Dot Matrix */
+    [data-theme="chassis"] body {
+      background-image: radial-gradient(rgba(24, 24, 27, 0.15) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* Nocturne Lux Gold Starlight Vignette */
+    [data-theme="nocturne"] body {
+      background-image: radial-gradient(ellipse 75% 38% at 50% 0%, rgba(200, 169, 110, 0.11), transparent 65%);
+    }
+
+    /* Kinetic Riso Halftone Dot Backdrop */
+    [data-theme="riso"] body {
+      background-image:
+        radial-gradient(rgba(0, 71, 255, 0.12) 1.2px, transparent 1.2px),
+        radial-gradient(rgba(255, 46, 99, 0.1) 1.2px, transparent 1.2px);
+      background-size: 14px 14px;
+      background-position: 0 0, 7px 7px;
+    }
+
+    /* Tactical HUD Subtle Telemetry Grid */
+    [data-theme="tactical"] body {
+      background-image:
+        linear-gradient(to right, rgba(52, 211, 153, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(52, 211, 153, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* Sumi-e Zen Organic Washi Grain */
+    [data-theme="sumi"] body {
+      background-image:
+        radial-gradient(rgba(26, 25, 23, 0.035) 1px, transparent 0),
+        linear-gradient(180deg, rgba(255,255,255,0.25) 0%, transparent 100%);
+      background-size: 22px 22px, 100% 100%;
+    }
+
+    /* Vapor Hyper-Grid Perspective Floor */
+    .vapor-horizon {
+      background:
+        radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 42, 133, 0.2), transparent 60%),
+        linear-gradient(180deg, transparent 55%, rgba(0, 245, 255, 0.08) 100%);
+    }
+    .vapor-horizon::after {
+      content: "";
+      position: absolute;
+      left: -20%;
+      right: -20%;
+      bottom: -80px;
+      height: 46vh;
+      background-image:
+        linear-gradient(to right, rgba(0, 245, 255, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 42, 133, 0.25) 1px, transparent 1px);
+      background-size: 48px 34px;
+      transform: perspective(360px) rotateX(62deg);
+      mask-image: linear-gradient(to bottom, transparent, black 45%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent, black 45%);
+    }
+
+    /* ==========================================================================
+       4. 10 UNIQUE SIGNATURE VIEWPORT TRANSITION EFFECTS
+       ========================================================================== */
+    #transition-stage {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0;
+    }
+
+    /* 1. Oscilloscope: Horizontal CRT scanline glitch flash */
+    #transition-stage.fx-oscilloscope {
+      background: repeating-linear-gradient(0deg, rgba(0,255,102,0.35) 0 4px, transparent 4px 10px);
+      animation: fxOsc 340ms steps(5) forwards;
+    }
+    @keyframes fxOsc {
+      0% { opacity: 0.9; transform: translateX(-18px) scaleY(1.04); }
+      50% { opacity: 0.6; transform: translateX(14px); }
+      100% { opacity: 0; transform: translateX(0); }
+    }
+
+    /* 2. Atelier: Blueprint drafting-sheet vertical scan wipe */
+    #transition-stage.fx-atelier {
+      border-top: 3px solid #E63946;
+      background: linear-gradient(180deg, rgba(11,37,69,0.12) 0%, transparent 18%);
+      animation: fxAtelier 380ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+    @keyframes fxAtelier {
+      0% { opacity: 1; transform: translateY(0vh); }
+      100% { opacity: 0; transform: translateY(100vh); }
+    }
+
+    /* 3. Synapse: Expanding radial bioluminescent bloom */
+    #transition-stage.fx-synapse {
+      background: radial-gradient(circle at 50% 25%, rgba(0,240,208,0.4), rgba(192,132,252,0.18) 45%, transparent 72%);
+      animation: fxSynapse 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fxSynapse {
+      0% { opacity: 0.95; transform: scale(0.3); }
+      100% { opacity: 0; transform: scale(1.9); }
+    }
+
+    /* 4. Chassis: Mechanical shutter clack */
+    #transition-stage.fx-chassis {
+      background: linear-gradient(180deg, #18181B 0% 18%, transparent 18% 82%, #FF4F00 82% 100%);
+      animation: fxChassis 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes fxChassis {
+      0% { opacity: 0.95; transform: scaleY(1.3); }
+      50% { opacity: 0.8; transform: scaleY(1); }
+      100% { opacity: 0; transform: scaleY(1.4); }
+    }
+
+    /* 5. Nocturne: Slow velvet golden-curtain crossfade */
+    #transition-stage.fx-nocturne {
+      background: radial-gradient(circle at 50% 35%, rgba(200,169,110,0.28), #0C0B0A 75%);
+      animation: fxNocturne 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fxNocturne {
+      0% { opacity: 0.88; }
+      100% { opacity: 0; }
+    }
+
+    /* 6. Riso: Dual-plate ink misregistration shake & halftone flash */
+    #transition-stage.fx-riso {
+      background:
+        radial-gradient(rgba(255,46,99,0.38) 2px, transparent 2px),
+        radial-gradient(rgba(0,71,255,0.34) 2px, transparent 2px);
+      background-size: 10px 10px;
+      background-position: 0 0, 5px 5px;
+      animation: fxRiso 360ms steps(4) forwards;
+    }
+    @keyframes fxRiso {
+      0% { opacity: 0.9; transform: translate(-10px, 6px); }
+      40% { opacity: 0.7; transform: translate(10px, -6px); }
+      100% { opacity: 0; transform: translate(0, 0); }
+    }
+
+    /* 7. Aero: Expanding aqua liquid-refraction ripple ring */
+    #transition-stage.fx-aero {
+      background: radial-gradient(circle at 50% 45%, transparent 28%, rgba(0,136,238,0.35) 36%, rgba(255,255,255,0.7) 40%, transparent 48%);
+      animation: fxAero 500ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
+    }
+    @keyframes fxAero {
+      0% { opacity: 0.95; transform: scale(0.2); }
+      100% { opacity: 0; transform: scale(2.2); }
+    }
+
+    /* 8. Tactical: Sweeping radar scan line + target lock flash */
+    #transition-stage.fx-tactical {
+      background: linear-gradient(90deg, transparent 0%, rgba(52,211,153,0.38) 49%, #FFB000 50%, transparent 53%);
+      animation: fxTactical 380ms linear forwards;
+    }
+    @keyframes fxTactical {
+      0% { opacity: 0.95; transform: translateX(-60vw); }
+      100% { opacity: 0; transform: translateX(60vw); }
+    }
+
+    /* 9. Sumi: Horizontal sumi ink-wash brush sweep */
+    #transition-stage.fx-sumi {
+      background: linear-gradient(90deg, transparent 0%, rgba(26,25,23,0.45) 35%, rgba(200,53,43,0.22) 65%, transparent 100%);
+      animation: fxSumi 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes fxSumi {
+      0% { opacity: 0.9; transform: translateX(-100%); }
+      100% { opacity: 0; transform: translateX(100%); }
+    }
+
+    /* 10. Vapor: VHS RGB chromatic aberration split + horizontal tracking snap */
+    #transition-stage.fx-vapor {
+      background: linear-gradient(180deg, rgba(255,42,133,0.35) 0% 33%, rgba(0,245,255,0.35) 33% 66%, rgba(255,210,63,0.25) 66% 100%);
+      animation: fxVapor 360ms steps(5) forwards;
+    }
+    @keyframes fxVapor {
+      0% { opacity: 0.85; transform: skewX(-12deg) translateX(-24px); }
+      50% { opacity: 0.6; transform: skewX(10deg) translateX(20px); }
+      100% { opacity: 0; transform: skewX(0) translateX(0); }
+    }
+
+    /* ==========================================================================
+       5. CONTAINERS, CARDS & THEME-SPECIFIC SURFACE ORNAMENTS
+       ========================================================================== */
+    .wrap {
+      position: relative;
+      z-index: 2;
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    section {
+      padding: 40px 0;
+    }
+
+    .card {
+      position: relative;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease), background-color 260ms ease;
+    }
+
+    [data-theme="synapse"] .card,
+    [data-theme="aero"] .card {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    /* Aero specular top glass sheen on cards */
+    [data-theme="aero"] .card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 42%;
+      border-radius: inherit;
+      background: linear-gradient(180deg, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.05) 100%);
+      pointer-events: none;
+    }
+
+    /* Atelier CAD '+' Registration Crosshairs */
+    [data-theme="atelier"] .card::before,
+    [data-theme="atelier"] .card::after {
+      content: "+";
+      position: absolute;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      line-height: 1;
+      color: var(--accent);
+      pointer-events: none;
+    }
+    [data-theme="atelier"] .card::before { top: -8px; left: -5px; }
+    [data-theme="atelier"] .card::after { bottom: -7px; right: -5px; color: var(--accent-2); }
+
+    /* Tactical HUD Corner Reticle Brackets */
+    [data-theme="tactical"] .card::before,
+    [data-theme="tactical"] .card::after {
+      position: absolute;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      line-height: 1;
+      color: var(--accent-2);
+      pointer-events: none;
+    }
+    [data-theme="tactical"] .card::before { content: "◤"; top: -2px; left: -1px; }
+    [data-theme="tactical"] .card::after { content: "◢"; bottom: -2px; right: -1px; color: var(--accent); }
+
+    /* Kinetic Riso Registration Crop Marks */
+    [data-theme="riso"] .card::before {
+      content: "⊕";
+      position: absolute;
+      top: -10px;
+      right: 10px;
+      font-size: 13px;
+      color: #0047FF;
+      background: var(--bg);
+      padding: 0 3px;
+      pointer-events: none;
+    }
+
+    /* Sumi-e Zen Vermilion Hanko Seal */
+    [data-theme="sumi"] .card::after {
+      content: "印";
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      font-size: 10px;
+      line-height: 1;
+      padding: 3px 4px;
+      color: #C8352B;
+      border: 1px solid #C8352B;
+      opacity: 0.72;
+      pointer-events: none;
+    }
+
+    /* Nocturne Lux Cursor-Following Gold Sheen */
+    [data-theme="nocturne"] .card {
+      background-image: radial-gradient(
+        380px circle at var(--mx, 50%) var(--my, 50%),
+        rgba(200, 169, 110, 0.12),
+        transparent 60%
+      );
+    }
+
+    /* Chassis TE-01 Hazard Accent Bar */
+    .hazard-bar {
+      display: none;
+      height: 8px;
+      width: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        #FFD600,
+        #FFD600 10px,
+        #18181B 10px,
+        #18181B 20px
+      );
+      border-bottom: 2.5px solid #18181B;
+    }
+    [data-theme="chassis"] .hazard-bar {
+      display: block;
+    }
+
+    /* ==========================================================================
+       6. BUTTONS & UNICODE/ASCII PILLS
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 18px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      border: var(--border-width) solid var(--accent);
+      background: var(--accent);
+      color: var(--btn-text);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow);
+      transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+      text-decoration: none;
+      user-select: none;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    /* Oscilloscope & Tactical 45-deg Chamfered Buttons */
+    [data-theme="oscilloscope"] .btn,
+    [data-theme="tactical"] .btn {
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      text-transform: uppercase;
+    }
+
+    [data-theme="atelier"] .btn { text-transform: uppercase; letter-spacing: 0.08em; }
+    [data-theme="atelier"] .btn:hover { background: #0B2545; border-color: #0B2545; color: #FFFFFF; }
+
+    [data-theme="synapse"] .btn:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 10px 28px rgba(0, 240, 208, 0.35); }
+
+    [data-theme="chassis"] .btn { border: 2.5px solid #18181B; box-shadow: 4px 4px 0px #18181B; text-transform: uppercase; }
+    [data-theme="chassis"] .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0px #18181B; }
+    [data-theme="chassis"] .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0px #18181B; }
+
+    [data-theme="riso"] .btn { border: 2px solid #151519; text-transform: uppercase; }
+    [data-theme="riso"] .btn:hover { transform: rotate(-1.5deg) translate(-1px, -1px); }
+
+    [data-theme="aero"] .btn {
+      background: linear-gradient(180deg, #4CC3FF 0%, #0088EE 52%, #0066CC 100%);
+      border-color: rgba(255,255,255,0.85);
+      box-shadow: 0 6px 18px rgba(0, 136, 238, 0.32), inset 0 1px 0 rgba(255,255,255,0.9);
+    }
+    [data-theme="aero"] .btn-ghost {
+      background: linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(220,242,255,0.8) 100%);
+      color: #0A2E4D;
+    }
+
+    [data-theme="vapor"] .btn { transform: skewX(-8deg); text-transform: uppercase; }
+    [data-theme="vapor"] .btn:hover { transform: skewX(-8deg) translateY(-2px); box-shadow: 0 0 22px rgba(0, 245, 255, 0.55); }
+
+    /* Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--pill-bg);
+      color: var(--pill-text);
+      border: var(--border-width) solid var(--pill-border);
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      transition: all var(--dur) var(--ease);
+    }
+
+    .pill-secondary {
+      color: var(--accent-2);
+      border-color: var(--accent-2);
+      background: transparent;
+    }
+    [data-theme="chassis"] .pill { box-shadow: 2px 2px 0px #18181B; }
+    [data-theme="chassis"] .pill-secondary { background: #FF4F00; color: #FFFFFF; border-color: #18181B; }
+    [data-theme="riso"] .pill { transform: rotate(-1.2deg); box-shadow: 2px 2px 0 #FF2E63; }
+    [data-theme="riso"] .pill-secondary { transform: rotate(1.2deg); box-shadow: 2px 2px 0 #0047FF; color: #0047FF; border-color: #151519; }
+    [data-theme="vapor"] .pill { transform: skewX(-10deg); box-shadow: 0 0 10px rgba(255,42,133,0.3); }
+    [data-theme="aero"] .pill { box-shadow: 0 3px 10px rgba(0,136,238,0.14), inset 0 1px 0 #FFFFFF; }
+
+    /* ==========================================================================
+       7. STICKY TOP 10-IDENTITY CONTROL DOCK
+       ========================================================================== */
+    .dock-header {
+      position: sticky;
+      top: 10px;
+      z-index: 80;
+      padding: 0 14px;
+      margin-top: 10px;
+    }
+
+    .identity-dock {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .dock-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dock-tabs {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+      flex: 1;
+    }
+
+    .dock-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      font-weight: 600;
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all var(--dur) var(--ease);
+    }
+
+    .dock-tab:hover {
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .dock-tab.active {
+      background: var(--accent);
+      color: var(--btn-text);
+      border-color: var(--accent);
+    }
+    [data-theme="chassis"] .dock-tab.active { border: 2px solid #18181B; box-shadow: 2px 2px 0 #18181B; }
+
+    .kbd-hint {
+      font-size: 0.62rem;
+      opacity: 0.8;
+      padding: 0px 4px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+    }
+
+    .dock-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .dock-ctrl-btn {
+      padding: 6px 10px;
+      font-size: 0.72rem;
+    }
+
+    .dock-ctrl-btn.audio-on {
+      background: var(--accent-2);
+      color: var(--btn-text);
+      border-color: var(--accent-2);
+    }
+
+    /* ==========================================================================
+       8. HERO SECTION
+       ========================================================================== */
+    .hero {
+      padding: 36px 0 24px;
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .brand-wordmark {
+      font-family: var(--font-display);
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      line-height: 1;
+    }
+    [data-theme="vapor"] .brand-wordmark {
+      background: linear-gradient(90deg, #00F5FF, #FF2A85, #FFD23F);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .pill-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: end;
+    }
+    @media (min-width: 920px) {
+      .hero-grid { grid-template-columns: 1.35fr 0.65fr; }
+    }
+
+    .hero-headline {
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 4.6vw, 3.8rem);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+    }
+    [data-theme="oscilloscope"] .hero-headline { font-size: clamp(2.6rem, 5.2vw, 4.3rem); text-transform: uppercase; letter-spacing: 0.02em; }
+    [data-theme="nocturne"] .hero-headline,
+    [data-theme="sumi"] .hero-headline { font-weight: 500; font-size: clamp(2.5rem, 5.2vw, 4.3rem); }
+    [data-theme="nocturne"] .hero-headline em { font-style: italic; color: #C8A96E; }
+    [data-theme="sumi"] .hero-headline em { font-style: italic; color: #C8352B; }
+    [data-theme="vapor"] .hero-headline {
+      background: linear-gradient(95deg, #FFFFFF 0%, #00F5FF 48%, #FF2A85 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-subcopy {
+      font-size: 0.94rem;
+      color: var(--text-muted);
+      max-width: 650px;
+      margin-bottom: 22px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 16px;
+    }
+    .tele-cell {
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .tele-label {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .tele-val {
+      font-family: var(--font-mono);
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 3px;
+    }
+
+    /* ==========================================================================
+       9. SECTION HEADERS
+       ========================================================================== */
+    .sec-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .sec-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 5px;
+    }
+
+    .sec-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 2.8vw, 2.25rem);
+      line-height: 1.12;
+    }
+
+    /* ==========================================================================
+       10. INTERACTIVE A2A LIVE MESH CANVAS & FRAME DECODER
+       ========================================================================== */
+    .mesh-workspace {
+      overflow: hidden;
+    }
+
+    .mesh-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: var(--border-width) solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .proto-group, .mesh-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .proto-btn, .speed-btn {
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: transparent;
+      color: var(--text-muted);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all var(--dur) var(--ease);
+    }
+
+    .proto-btn.active, .speed-btn.active {
+      background: var(--accent);
+      color: var(--btn-text);
+      border-color: var(--accent);
+    }
+    [data-theme="chassis"] .proto-btn.active,
+    [data-theme="chassis"] .speed-btn.active {
+      border-color: #18181B;
+      box-shadow: 2px 2px 0px #18181B;
+    }
+
+    .mesh-body {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 960px) {
+      .mesh-body { grid-template-columns: 1.55fr 0.85fr; }
+    }
+
+    .canvas-stage {
+      position: relative;
+      min-height: 410px;
+      height: 460px;
+      border-bottom: var(--border-width) solid var(--border);
+      cursor: crosshair;
+    }
+    @media (min-width: 960px) {
+      .canvas-stage {
+        border-bottom: none;
+        border-right: var(--border-width) solid var(--border);
+      }
+    }
+
+    #a2a-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .canvas-hint {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      background: var(--surface);
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      pointer-events: none;
+    }
+
+    /* Wire Log + Frame Decoder */
+    .wire-log-panel {
+      display: flex;
+      flex-direction: column;
+      height: 460px;
+      background: var(--surface);
+    }
+
+    .wire-log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .wire-log-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+    }
+
+    .log-entry {
+      padding: 8px 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+      transition: border-color 160ms ease, transform 160ms ease;
+    }
+    .log-entry:hover, .log-entry.selected {
+      border-color: var(--accent);
+      transform: translateX(2px);
+    }
+
+    .log-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .log-route {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .log-meta {
+      color: var(--text-muted);
+      font-size: 0.66rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .log-badge {
+      font-size: 0.63rem;
+      padding: 1px 6px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: var(--radius-pill);
+    }
+
+    /* Inline Frame Decoder */
+    .frame-decoder {
+      border-top: var(--border-width) solid var(--border);
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      line-height: 1.5;
+      max-height: 145px;
+      overflow-y: auto;
+    }
+    .decoder-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    /* ==========================================================================
+       11. POLYGLOT 3-LAYER STACK & 6-TOGGLE HARNESS CUSTOMIZER
+       ========================================================================== */
+    .polyglot-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    @media (min-width: 960px) {
+      .polyglot-grid { grid-template-columns: 1.25fr 0.75fr; }
+    }
+
+    .code-card {
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .code-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: var(--border-width) solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .tab-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .code-tab {
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: transparent;
+      color: var(--text-muted);
+      border: var(--border-width) solid transparent;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all var(--dur) var(--ease);
+    }
+
+    .code-tab.active {
+      background: var(--accent);
+      color: var(--btn-text);
+      border-color: var(--accent);
+    }
+    [data-theme="chassis"] .code-tab.active { border-color: #18181B; box-shadow: 2px 2px 0 #18181B; }
+
+    .code-body {
+      padding: 18px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.65;
+      overflow-x: auto;
+      flex: 1;
+    }
+    .code-body pre { margin: 0; white-space: pre; }
+    .tok-kw { color: var(--syn-kw); font-weight: 600; }
+    .tok-fn { color: var(--syn-fn); }
+    .tok-str { color: var(--syn-str); }
+    .tok-cm { color: var(--syn-cm); font-style: italic; }
+    .tok-num { color: var(--syn-num); }
+
+    /* Customizer Panel */
+    .customizer-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .toggle-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+    }
+
+    .toggle-info strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text);
+    }
+    .toggle-info span {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .switch {
+      width: 40px;
+      height: 22px;
+      border-radius: var(--radius-pill);
+      background: var(--border);
+      position: relative;
+      flex-shrink: 0;
+      transition: background-color 200ms ease;
+      border: 1px solid var(--border);
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      transition: transform 200ms var(--ease);
+    }
+    .toggle-row.on .switch {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .toggle-row.on .switch::after {
+      transform: translateX(18px);
+      background: var(--btn-text);
+    }
+
+    .config-preview {
+      padding: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      line-height: 1.5;
+      overflow-x: auto;
+    }
+
+    /* ==========================================================================
+       12. ACTIVE IDENTITY DNA INSPECTOR
+       ========================================================================== */
+    .dna-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    @media (min-width: 860px) {
+      .dna-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .dna-card {
+      padding: 20px;
+    }
+
+    .dna-card h3 {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      gap: 10px;
+    }
+
+    .swatch {
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      background: var(--surface-alt);
+      transition: transform var(--dur) var(--ease);
+    }
+    .swatch:hover { transform: translateY(-2px); }
+    .swatch-color { height: 44px; width: 100%; border-bottom: 1px solid var(--border); }
+    .swatch-meta { padding: 7px 8px; font-family: var(--font-mono); font-size: 0.67rem; }
+    .swatch-role { color: var(--text-muted); display: block; }
+    .swatch-hex { color: var(--text); font-weight: 700; }
+
+    .type-spec { display: flex; flex-direction: column; gap: 10px; }
+    .type-row { padding: 10px 12px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius); }
+    .type-tag { font-family: var(--font-mono); font-size: 0.66rem; color: var(--accent); margin-bottom: 4px; }
+    .type-sample-display { font-family: var(--font-display); font-size: 1.55rem; line-height: 1.15; }
+    .type-sample-mono { font-family: var(--font-mono); font-size: 0.78rem; }
+
+    .physics-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    .phys-item { padding: 9px 10px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.7rem; }
+    .phys-item span { display: block; color: var(--text-muted); font-size: 0.64rem; margin-bottom: 2px; }
+
+    .motion-track {
+      position: relative;
+      height: 38px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .motion-label {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .motion-dot {
+      width: 18px;
+      height: 18px;
+      background: var(--accent);
+      border-radius: var(--radius-pill);
+      position: absolute;
+      left: 10px;
+      animation: motionSlide 1.8s var(--ease) infinite alternate;
+    }
+    @keyframes motionSlide {
+      0% { left: 10px; }
+      100% { left: calc(100% - 28px); }
+    }
+
+    .icon-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .icon-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 12px 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      text-align: center;
+    }
+    .icon-tile span { color: var(--text-muted); }
+
+    /* ==========================================================================
+       13. EXPORT DESIGN TOKENS MODAL & TOAST
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 720px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: var(--border-width) solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .export-code {
+      padding: 14px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      line-height: 1.55;
+      overflow-x: auto;
+      max-height: 360px;
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 400;
+      padding: 10px 16px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: var(--btn-text);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    footer {
+      padding: 32px 0 48px;
+      border-top: 1px solid var(--border);
+      margin-top: 24px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+    .blink { animation: blinkAnim 1s steps(2, start) infinite; }
+    @keyframes blinkAnim { to { visibility: hidden; } }
+  </style>
+</head>
+<body>
+  <!-- Ambient Background Layers -->
+  <div class="ambient-layer" aria-hidden="true">
+    <div class="synapse-orbs">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+    <div class="aero-bubbles">
+      <div class="bubble b-1"></div>
+      <div class="bubble b-2"></div>
+      <div class="bubble b-3"></div>
+    </div>
+    <div class="vapor-horizon"></div>
+  </div>
+
+  <!-- Signature Theme Switch Transition Overlay -->
+  <div id="transition-stage" aria-hidden="true"></div>
+
+  <!-- Sticky Top 10-Identity Control Bar -->
+  <header class="dock-header">
+    <nav class="identity-dock" aria-label="10-Identity Design System Switcher">
+      <div class="dock-top-row">
+        <div class="dock-tabs" id="dock-tabs">
+          <button class="dock-tab active" data-set-theme="oscilloscope"><span class="kbd-hint">1</span> ▓ OSCILLOSCOPE</button>
+          <button class="dock-tab" data-set-theme="atelier"><span class="kbd-hint">2</span> + ATELIER</button>
+          <button class="dock-tab" data-set-theme="synapse"><span class="kbd-hint">3</span> ◉ SYNAPSE</button>
+          <button class="dock-tab" data-set-theme="chassis"><span class="kbd-hint">4</span> ● CHASSIS</button>
+          <button class="dock-tab" data-set-theme="nocturne"><span class="kbd-hint">5</span> ✧ NOCTURNE</button>
+          <button class="dock-tab" data-set-theme="riso"><span class="kbd-hint">6</span> ⊕ RISO</button>
+          <button class="dock-tab" data-set-theme="aero"><span class="kbd-hint">7</span> ◈ AERO</button>
+          <button class="dock-tab" data-set-theme="tactical"><span class="kbd-hint">8</span> ⌖ TACTICAL</button>
+          <button class="dock-tab" data-set-theme="sumi"><span class="kbd-hint">9</span> 印 SUMI-E</button>
+          <button class="dock-tab" data-set-theme="vapor"><span class="kbd-hint">0</span> ▶ VAPOR</button>
+        </div>
+        <div class="dock-controls">
+          <button class="btn btn-ghost dock-ctrl-btn" id="cycle-theme-btn" title="Cycle Next Identity">→</button>
+          <button class="btn btn-ghost dock-ctrl-btn" id="random-theme-btn" title="Randomize Identity (Key R)">R</button>
+          <button class="btn btn-ghost dock-ctrl-btn" id="audio-toggle-btn" title="Toggle Web Audio Synth FX">🔇 FX</button>
+          <button class="btn dock-ctrl-btn" id="export-tokens-btn" title="Export CSS / JSON Design Tokens">{ } Tokens</button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- ======================================================================
+         HERO SECTION
+         ====================================================================== -->
+    <section class="hero">
+      <div class="hero-top">
+        <div class="brand-lockup">
+          <div class="brand-mark" id="brand-mark-slot" aria-hidden="true"></div>
+          <div>
+            <div class="brand-wordmark">TETHER</div>
+            <div class="brand-sub" id="brand-sub">C99 · GO · LUAJIT AGENT HARNESS</div>
+          </div>
+        </div>
+        <div class="pill-cluster" id="hero-pills"></div>
+      </div>
+
+      <div class="hero-grid">
+        <div>
+          <h1 class="hero-headline" id="hero-headline">
+            Zero-copy silicon core.<br />Autonomous A2A mesh.
+          </h1>
+          <p class="hero-subcopy" id="hero-subcopy">
+            TETHER fuses a deterministic C99 shared-memory arena, a concurrent Go A2A message router, and hot-reloadable LuaJIT policy hooks into one radically customizable agent harness.
+          </p>
+          <div class="hero-actions">
+            <button class="btn" id="cta-swarm">⚡ Trigger Swarm Consensus</button>
+            <a class="btn btn-ghost" href="#stack-section">Open Polyglot Playground ↓</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="hazard-bar"></div>
+          <div class="telemetry-strip">
+            <div class="tele-cell">
+              <div class="tele-label">A2A Latency</div>
+              <div class="tele-val" id="tele-latency">38 µs</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Active Agents</div>
+              <div class="tele-val" id="tele-agents">6 / 12</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Throughput</div>
+              <div class="tele-val" id="tele-throughput">14.2k msg/s</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Memory RSS</div>
+              <div class="tele-val" id="tele-memory">11.4 MB</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         INTERACTIVE A2A LIVE MESH CANVAS
+         ====================================================================== -->
+    <section id="mesh-section">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">01 // INTERACTIVE A2A LIVE TOPOLOGY</div>
+          <h2 class="sec-title">Agent-to-Agent Mesh &amp; Frame Decoder</h2>
+        </div>
+        <div class="mesh-actions">
+          <button class="btn" id="swarm-btn" style="padding:8px 14px; font-size:0.74rem;">Swarm Consensus</button>
+          <button class="btn btn-ghost" id="burst-btn" style="padding:8px 14px; font-size:0.74rem;">⚡ Stress Burst (18)</button>
+          <button class="btn btn-ghost" id="spawn-btn" style="padding:8px 14px; font-size:0.74rem;">+ Spawn Agent</button>
+          <button class="btn btn-ghost" id="reset-mesh-btn" style="padding:8px 12px; font-size:0.74rem;">Reset</button>
+        </div>
+      </div>
+
+      <div class="card mesh-workspace">
+        <div class="hazard-bar"></div>
+        <div class="mesh-toolbar">
+          <div class="proto-group" id="proto-filters">
+            <button class="proto-btn active" data-proto="ALL">ALL</button>
+            <button class="proto-btn" data-proto="SHM_RING">SHM_RING (C99)</button>
+            <button class="proto-btn" data-proto="MUX_RPC">MUX_RPC (Go)</button>
+            <button class="proto-btn" data-proto="HOOK_EVAL">HOOK_EVAL (Lua)</button>
+          </div>
+          <div class="proto-group">
+            <span style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted);">SPEED:</span>
+            <button class="speed-btn" data-speed="0.5">0.5x</button>
+            <button class="speed-btn active" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <span class="pill" id="canvas-mode-pill" style="margin-left:6px;">MODE: OSCILLOSCOPE</span>
+          </div>
+        </div>
+
+        <div class="mesh-body">
+          <div class="canvas-stage" id="canvas-stage">
+            <canvas id="a2a-canvas"></canvas>
+            <div class="canvas-hint">Click any agent node to dispatch an A2A wave · Press [Space] for pulse</div>
+          </div>
+
+          <div class="wire-log-panel">
+            <div class="wire-log-header">
+              <span>A2A WIRE PROTOCOL LOG (CLICK FRAME)</span>
+              <span id="log-proto-indicator">ALL</span>
+            </div>
+            <div class="wire-log-list" id="wire-log-list"></div>
+            <div class="frame-decoder" id="frame-decoder">
+              <div class="decoder-head">
+                <span>FRAME DECODER</span>
+                <span id="decoder-id">SELECT A FRAME</span>
+              </div>
+              <div id="decoder-content">Click any wire log frame above to inspect its parsed hex header and payload.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         POLYGLOT 3-LAYER STACK & 6-TOGGLE HARNESS CUSTOMIZER
+         ====================================================================== -->
+    <section id="stack-section">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">02 // POLYGLOT RUNTIME ARCHITECTURE</div>
+          <h2 class="sec-title">C99 Core · Go Mesh · LuaJIT Harness</h2>
+        </div>
+      </div>
+
+      <div class="polyglot-grid">
+        <div class="card code-card">
+          <div class="hazard-bar"></div>
+          <div class="code-tabs">
+            <div class="tab-btns" id="code-tab-btns">
+              <button class="code-tab active" data-lang="c99">ring_shm.c</button>
+              <button class="code-tab" data-lang="go">a2a_mux.go</button>
+              <button class="code-tab" data-lang="lua">agent_hooks.lua</button>
+            </div>
+            <button class="btn btn-ghost" id="copy-code-btn" style="padding: 6px 12px; font-size: 0.72rem;">Copy Code</button>
+          </div>
+          <div class="code-body">
+            <pre id="code-display"></pre>
+          </div>
+        </div>
+
+        <div class="card customizer-card">
+          <div>
+            <div class="sec-kicker" style="margin-bottom: 3px;">6-MODULE HARNESS CUSTOMIZER</div>
+            <p style="font-size: 0.78rem; color: var(--text-muted);">Live-patch <code style="font-family:var(--font-mono)">tether.toml</code> and recalculate runtime telemetry.</p>
+          </div>
+
+          <div class="toggle-list" id="harness-toggles">
+            <div class="toggle-row on" data-cap="shm">
+              <div class="toggle-info"><strong>Zero-Copy SHM Ring</strong><span>Lock-free C99 shared arena</span></div>
+              <div class="switch"></div>
+            </div>
+            <div class="toggle-row on" data-cap="ebpf">
+              <div class="toggle-info"><strong>eBPF Syscall Guard</strong><span>Kernel-level C99 sandbox</span></div>
+              <div class="switch"></div>
+            </div>
+            <div class="toggle-row on" data-cap="hotreload">
+              <div class="toggle-info"><strong>LuaJIT Hot-Reload</strong><span>Atomic VM policy swap</span></div>
+              <div class="switch"></div>
+            </div>
+            <div class="toggle-row on" data-cap="mtls">
+              <div class="toggle-info"><strong>Mutual-TLS Mesh</strong><span>Go Ed25519 peer identity</span></div>
+              <div class="switch"></div>
+            </div>
+            <div class="toggle-row" data-cap="replay">
+              <div class="toggle-info"><strong>Deterministic Replay Log</strong><span>Frame-exact A2A time travel</span></div>
+              <div class="switch"></div>
+            </div>
+            <div class="toggle-row" data-cap="crdt">
+              <div class="toggle-info"><strong>CRDT Shared State</strong><span>Conflict-free swarm memory</span></div>
+              <div class="switch"></div>
+            </div>
+          </div>
+
+          <pre class="config-preview" id="config-preview"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         ACTIVE DESIGN IDENTITY DNA INSPECTOR
+         ====================================================================== -->
+    <section id="dna-inspector">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">03 // LIVE DESIGN SYSTEM TOKENS</div>
+          <h2 class="sec-title">Active Identity DNA: <span id="dna-name">OSCILLOSCOPE</span></h2>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <span class="pill pill-secondary" id="dna-mode-badge">DARK · PHOSPHOR</span>
+          <button class="btn btn-ghost" id="dna-export-btn" style="padding:7px 14px; font-size:0.74rem;">Export CSS / JSON</button>
+        </div>
+      </div>
+
+      <div class="dna-grid">
+        <div class="card dna-card">
+          <h3>Color Palette (Click Swatch to Copy Hex)</h3>
+          <div class="swatch-grid" id="dna-swatches"></div>
+        </div>
+
+        <div class="card dna-card">
+          <h3>Typography Specimen</h3>
+          <div class="type-spec" id="dna-typography"></div>
+        </div>
+
+        <div class="card dna-card">
+          <h3>Geometry &amp; Live Motion Curve (Click Track to Replay)</h3>
+          <div class="physics-list" id="dna-physics"></div>
+          <div class="motion-track" id="motion-track" title="Click to replay easing curve">
+            <div class="motion-dot" id="motion-dot"></div>
+            <span class="motion-label" id="motion-label">steps(4, end) · 150ms</span>
+          </div>
+        </div>
+
+        <div class="card dna-card">
+          <h3>Adaptive SVG Icons &amp; Unicode/ASCII Pill Anatomy</h3>
+          <div class="icon-gallery" id="dna-icons"></div>
+          <div class="pill-cluster" id="dna-pills"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div class="footer-inner">
+      <span>TETHER HARNESS · C99 + GO + LUAJIT · 10 DESIGN IDENTITIES</span>
+      <span>KEYS: [1]–[9], [0] SWITCH · [R] RANDOM · [SPACE] A2A PULSE · [ESC] CLOSE</span>
+    </div>
+  </footer>
+
+  <!-- Export Design Tokens Modal -->
+  <div class="modal-backdrop" id="export-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="card modal-box">
+      <div class="hazard-bar"></div>
+      <div class="modal-head">
+        <strong id="modal-title" style="font-family:var(--font-mono); font-size:0.84rem;">EXPORT DESIGN TOKENS</strong>
+        <button class="btn btn-ghost" id="close-modal-btn" style="padding:4px 10px; font-size:0.74rem;">✕ Close</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center;">
+          <div class="tab-btns" id="export-format-tabs">
+            <button class="code-tab active" data-fmt="css">CSS Variables (Active)</button>
+            <button class="code-tab" data-fmt="json">JSON Tokens (Active)</button>
+            <button class="code-tab" data-fmt="all">All 10 Identities JSON</button>
+          </div>
+          <button class="btn" id="copy-export-btn" style="padding:7px 14px; font-size:0.74rem;">Copy Tokens</button>
+        </div>
+        <pre class="export-code" id="export-code-pre"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ========================================================================
+       1. THE 10 RADICALLY DISTINCT DESIGN IDENTITIES
+       ======================================================================== */
+    const IDENTITIES = {
+      oscilloscope: {
+        name: "OSCILLOSCOPE",
+        tagline: "Phosphor Silicon Brutalism",
+        modeBadge: "DARK · PHOSPHOR VECTOR",
+        canvasMode: "MODE: OSCILLOSCOPE",
+        brandSub: "┌─ C99::SHM ── GO::MUX ── LUA::JIT ─┐",
+        headline: 'Zero-copy silicon core.<br />Deterministic A2A telemetry<span class="blink">█</span>',
+        subcopy: "Raw phosphor-grade agent harness. Lock-free C99 memory arenas, multiplexed Go A2A channels, and hot-patched LuaJIT hooks with zero abstraction tax.",
+        pills: ["[C99::SHM]", "▓ GO:MUX ▓", "◈ LUA:JIT", "▓▓▓░ ZERO-COPY"],
+        dnaPills: ["[C99::SHM]", "▓ GO:MUX ▓", "◈ LUA:JIT", "0x04A2::ACK"],
+        swatches: [
+          { role: "Void", hex: "#060A07" },
+          { role: "Panel", hex: "#0B120D" },
+          { role: "Phosphor", hex: "#00FF66" },
+          { role: "Amber", hex: "#FFB800" },
+          { role: "Rule", hex: "#1D3525" }
+        ],
+        fonts: { display: "VT323", mono: "JetBrains Mono" },
+        physics: { radius: "0px + 45° Chamfer", border: "1px #1D3525", shadow: "Phosphor Glow", easing: "steps(4, end)", dur: "150ms" },
+        audio: { type: "square", freq: 520, sweep: 240, dur: 0.08 },
+        svgStyle: { strokeWidth: 2, linecap: "square" }
+      },
+      atelier: {
+        name: "ATELIER CAD",
+        tagline: "Swiss Architectural Blueprint",
+        modeBadge: "LIGHT · DRAFTING GRID",
+        canvasMode: "MODE: MANHATTAN CAD",
+        brandSub: "SPEC № 00 · C99 / GO / LUAJIT",
+        headline: "Precision-drafted polyglot<br />agent orchestration.",
+        subcopy: "Engineered with Swiss structural clarity. Exposed memory layouts in C99, orthogonal A2A routing in Go, and hot-swappable LuaJIT control planes.",
+        pills: ["┌ C99 ┐", "├─ GO ─┤", "└ LUA ┘", "⌖ 38µs"],
+        dnaPills: ["┌ C99 ┐", "├─ GO ─┤", "└ LUA ┘", "№ 01 · ABI"],
+        swatches: [
+          { role: "Paper", hex: "#F4F5F7" },
+          { role: "Sheet", hex: "#FFFFFF" },
+          { role: "Prussian", hex: "#0B2545" },
+          { role: "Redline", hex: "#E63946" },
+          { role: "Grid", hex: "#C4CEDB" }
+        ],
+        fonts: { display: "Space Grotesk", mono: "IBM Plex Mono" },
+        physics: { radius: "2px Clean", border: "1px #C4CEDB", shadow: "None (Flat CAD)", easing: "cubic-bezier(0.2,0.8,0.2,1)", dur: "240ms" },
+        audio: { type: "triangle", freq: 680, sweep: 720, dur: 0.06 },
+        svgStyle: { strokeWidth: 1.25, linecap: "butt" }
+      },
+      synapse: {
+        name: "SYNAPSE BIO",
+        tagline: "Bioluminescent Organic Swarm",
+        modeBadge: "DARK · LIVING SWARM",
+        canvasMode: "MODE: SYNAPTIC SPLINES",
+        brandSub: "∿ LIVING C99 · GO · LUAJIT ORGANISM",
+        headline: "An adaptive swarm harness<br />that breathes in real time.",
+        subcopy: "Agents communicate like neural synapses—C99 forms the nucleus, Go extends concurrent axons, and LuaJIT enzymes mutate behavior without downtime.",
+        pills: ["◉ C99 · Core", "✦ Go · Mesh", "✿ Lua · Hook", "∿ Alive"],
+        dnaPills: ["◉ C99 · Core", "✦ Go · Mesh", "✿ Lua · Hook", "◌ Spore"],
+        swatches: [
+          { role: "Abyss", hex: "#050914" },
+          { role: "Membrane", hex: "#0E182E" },
+          { role: "Bio Cyan", hex: "#00F0D0" },
+          { role: "Violet", hex: "#C084FC" },
+          { role: "Pulse", hex: "#38BDF8" }
+        ],
+        fonts: { display: "Outfit", mono: "Fira Code" },
+        physics: { radius: "24px Squircle", border: "1px Bio Cyan", shadow: "Ambient Glow", easing: "cubic-bezier(0.34,1.56,0.64,1)", dur: "380ms" },
+        audio: { type: "sine", freq: 340, sweep: 540, dur: 0.16 },
+        svgStyle: { strokeWidth: 1.8, linecap: "round" }
+      },
+      chassis: {
+        name: "CHASSIS TE-01",
+        tagline: "Tactile Hardware / Neo-Brutalist",
+        modeBadge: "LIGHT · MODULAR SYNTH",
+        canvasMode: "MODE: PATCH-BAY JACKS",
+        brandSub: "MODEL TE-01 // C99 + GO + LUA RACK",
+        headline: "Patch your agents like<br />modular silicon hardware.",
+        subcopy: "Built like an industrial field unit. Snap C99 arenas, Go A2A patch cables, and hot-swappable LuaJIT cartridges together with tactile certainty.",
+        pills: ["● C99 [01]", "■ GO [02]", "▲ LUA [03]", "⚡ PWR"],
+        dnaPills: ["● C99 [01]", "■ GO [02]", "▲ LUA [03]", "⇄ PATCH"],
+        swatches: [
+          { role: "Aluminum", hex: "#EBE8E0" },
+          { role: "Matte", hex: "#18181B" },
+          { role: "Signal", hex: "#FF4F00" },
+          { role: "Caution", hex: "#FFD600" },
+          { role: "Plate", hex: "#FBF9F4" }
+        ],
+        fonts: { display: "Archivo Black", mono: "Space Mono" },
+        physics: { radius: "6px Machined", border: "2.5px #18181B", shadow: "4px 4px 0 #18181B", easing: "cubic-bezier(0.22,1,0.36,1)", dur: "140ms" },
+        audio: { type: "sawtooth", freq: 180, sweep: 90, dur: 0.07 },
+        svgStyle: { strokeWidth: 2.3, linecap: "square" }
+      },
+      nocturne: {
+        name: "NOCTURNE LUX",
+        tagline: "Avant-Garde Editorial Monograph",
+        modeBadge: "DARK · EDITORIAL GOLD",
+        canvasMode: "MODE: ORBITAL CONSTELLATION",
+        brandSub: "— MONOGRAPH · C99 · GO · LUAJIT —",
+        headline: "Quietly sovereign.<br />An <em>editorial</em> agent harness.",
+        subcopy: "Where raw C99 performance meets poised orchestration. Luminous Go agent-to-agent channels and refined LuaJIT hooks composed for discerning systems.",
+        pills: ["— C99 —", "✧ GO ✧", "§ LUA §", "◆ A2A"],
+        dnaPills: ["— C99 —", "✧ GO ✧", "§ LUA §", "✦ ORBIT"],
+        swatches: [
+          { role: "Obsidian", hex: "#0C0B0A" },
+          { role: "Velvet", hex: "#141210" },
+          { role: "Ivory", hex: "#F2ECE1" },
+          { role: "Gold", hex: "#C8A96E" },
+          { role: "Bronze", hex: "#8F7444" }
+        ],
+        fonts: { display: "Instrument Serif", mono: "IBM Plex Mono" },
+        physics: { radius: "2px Refined", border: "1px Gold Hairline", shadow: "Velvet Elevation", easing: "cubic-bezier(0.16,1,0.3,1)", dur: "520ms" },
+        audio: { type: "sine", freq: 440, sweep: 392, dur: 0.22 },
+        svgStyle: { strokeWidth: 1.1, linecap: "round" }
+      },
+      riso: {
+        name: "KINETIC RISO",
+        tagline: "Risograph Zine / Indie Print Punk",
+        modeBadge: "LIGHT · DUOTONE PRINT",
+        canvasMode: "MODE: HALFTONE RISOGRAPH",
+        brandSub: "⊕ PRESS EDITION // C99 + GO + LUA",
+        headline: "Print-punk polyglot<br />agent choreography.",
+        subcopy: "Unapologetically loud indie systems engineering. Misregistered riso plates, zero-copy C99 ink drums, and high-voltage Go/LuaJIT zine routing.",
+        pills: ["✦ C99//PRINT", "✺ GO//ZINE", "❖ LUA//INK", "⊕ 300DPI"],
+        dnaPills: ["✦ C99//PRINT", "✺ GO//ZINE", "❖ LUA//INK", "★ PROOF"],
+        swatches: [
+          { role: "Newsprint", hex: "#F7F1E1" },
+          { role: "Riso Pink", hex: "#FF2E63" },
+          { role: "Cobalt", hex: "#0047FF" },
+          { role: "Soy Ink", hex: "#151519" },
+          { role: "Stock", hex: "#FFFDF7" }
+        ],
+        fonts: { display: "Syne", mono: "Space Mono" },
+        physics: { radius: "3px Stamp", border: "2px #151519", shadow: "Chromatic Offset", easing: "cubic-bezier(0.34,1.4,0.64,1)", dur: "190ms" },
+        audio: { type: "triangle", freq: 310, sweep: 460, dur: 0.09 },
+        svgStyle: { strokeWidth: 2.2, linecap: "round" }
+      },
+      aero: {
+        name: "AERO CRYSTAL",
+        tagline: "Frutiger Aero / Liquid Chrome",
+        modeBadge: "LIGHT · GLOSSY GLASS",
+        canvasMode: "MODE: LIQUID DROPLETS",
+        brandSub: "◈ CRYSTAL RUNTIME · C99 · GO · LUAJIT",
+        headline: "Fluid, luminous, zero-copy<br />agent communication.",
+        subcopy: "Translucent liquid-chrome clarity over bare-metal speed. Watch C99 arenas, Go fiber streams, and LuaJIT hooks ripple seamlessly across glass.",
+        pills: ["◈ C99", "◎ GO", "✧ LUA", "● 100% FLUID"],
+        dnaPills: ["◈ C99", "◎ GO", "✧ LUA", "◌ AQUA"],
+        swatches: [
+          { role: "Sky", hex: "#DCF2FF" },
+          { role: "Aqua", hex: "#0088EE" },
+          { role: "Emerald", hex: "#00C978" },
+          { role: "Specular", hex: "#FFFFFF" },
+          { role: "Deep Sea", hex: "#0A2E4D" }
+        ],
+        fonts: { display: "Plus Jakarta Sans", mono: "JetBrains Mono" },
+        physics: { radius: "20px / 999px", border: "1.5px Specular", shadow: "Glossy Glass", easing: "cubic-bezier(0.25,1,0.5,1)", dur: "300ms" },
+        audio: { type: "sine", freq: 587, sweep: 880, dur: 0.14 },
+        svgStyle: { strokeWidth: 1.7, linecap: "round" }
+      },
+      tactical: {
+        name: "TACTICAL HUD",
+        tagline: "Avionics & Orbital Mil-Spec Telemetry",
+        modeBadge: "DARK · AVIONICS HUD",
+        canvasMode: "MODE: POLAR RADAR LOCK",
+        brandSub: "⌖ MIL-SPEC HARNESS // C99 · GO · LUA",
+        headline: "Target-locked A2A<br />avionics telemetry.",
+        subcopy: "Cockpit-grade precision for mission-critical agent fleets. Hardened C99 eBPF sandboxes, deterministic Go muxing, and live-audited LuaJIT rules.",
+        pills: ["⌖ [C99::01]", "✛ [GO::02]", "⏣ [LUA::03]", "▲ LOCK"],
+        dnaPills: ["⌖ [C99::01]", "✛ [GO::02]", "⏣ [LUA::03]", "◤ HUD"],
+        swatches: [
+          { role: "Cockpit", hex: "#060A0D" },
+          { role: "Amber", hex: "#FFB000" },
+          { role: "Reticle", hex: "#34D399" },
+          { role: "Crimson", hex: "#FF3B30" },
+          { role: "Slate", hex: "#253846" }
+        ],
+        fonts: { display: "Chakra Petch", mono: "Share Tech Mono" },
+        physics: { radius: "0px + 45° Clip", border: "1px #253846", shadow: "Zero-Blur HUD", easing: "cubic-bezier(0.1,0.9,0.2,1)", dur: "160ms" },
+        audio: { type: "square", freq: 880, sweep: 880, dur: 0.05 },
+        svgStyle: { strokeWidth: 1.6, linecap: "square" }
+      },
+      sumi: {
+        name: "SUMI-E ZEN",
+        tagline: "Washi Paper & Brush Calligraphic Minimalism",
+        modeBadge: "LIGHT · WASHI & INK",
+        canvasMode: "MODE: ENSŌ INK DIFFUSION",
+        brandSub: "印 HARNESS · C99 · GO · LUAJIT",
+        headline: "Effortless stillness.<br /><em>Calligraphic</em> agent flow.",
+        subcopy: "Negative space for complex systems. C99 forms the quiet stone, Go traces deliberate ink-strokes between peers, and LuaJIT adapts like water.",
+        pills: ["「C99」", "「GO」", "「LUA」", "印 ZEN"],
+        dnaPills: ["「C99」", "「GO」", "「LUA」", "○ ENSŌ"],
+        swatches: [
+          { role: "Washi", hex: "#F1EDE4" },
+          { role: "Sumi Ink", hex: "#1A1917" },
+          { role: "Hanko", hex: "#C8352B" },
+          { role: "Stone", hex: "#7D776D" },
+          { role: "Paper", hex: "#FAF7F0" }
+        ],
+        fonts: { display: "Cormorant Garamond", mono: "IBM Plex Mono" },
+        physics: { radius: "1px Hairline", border: "1px #CFC8BA", shadow: "Soft Paper", easing: "cubic-bezier(0.22,1,0.36,1)", dur: "460ms" },
+        audio: { type: "sine", freq: 261, sweep: 220, dur: 0.24 },
+        svgStyle: { strokeWidth: 1.35, linecap: "round" }
+      },
+      vapor: {
+        name: "VAPOR HYPER-GRID",
+        tagline: "Outrun / Retro-3D Wireframe Arcade",
+        modeBadge: "DARK · SYNTHWAVE 3D",
+        canvasMode: "MODE: 3D LASER HORIZON",
+        brandSub: "▶▶ HYPER-GRID // C99 · GO · LUAJIT",
+        headline: "LIGHT-CYCLE SPEED.<br />NEON A2A OVERDRIVE.",
+        subcopy: "Accelerate your agent swarm across a glowing wireframe horizon. Zero-copy C99 turbo rings, multiplexed Go laser lanes, and hot-swapped LuaJIT nitro.",
+        pills: ["▶▶ C99 ░", "⚡ GO ▒", "◬ LUA ▓", "★ 60FPS"],
+        dnaPills: ["▶▶ C99 ░", "⚡ GO ▒", "◬ LUA ▓", "◈ TURBO"],
+        swatches: [
+          { role: "Synth Void", hex: "#0B0318" },
+          { role: "Magenta", hex: "#FF2A85" },
+          { role: "Hyper Cyan", hex: "#00F5FF" },
+          { role: "Sunset", hex: "#FFD23F" },
+          { role: "Grid", hex: "#220C44" }
+        ],
+        fonts: { display: "Orbitron", mono: "Fira Code" },
+        physics: { radius: "4px Skewed", border: "1.5px Neon Cyan", shadow: "Dual Neon Bloom", easing: "cubic-bezier(0.18,0.89,0.32,1.28)", dur: "220ms" },
+        audio: { type: "sawtooth", freq: 293, sweep: 587, dur: 0.12 },
+        svgStyle: { strokeWidth: 1.9, linecap: "square" }
+      }
+    };
+
+    const THEME_ORDER = ["oscilloscope", "atelier", "synapse", "chassis", "nocturne", "riso", "aero", "tactical", "sumi", "vapor"];
+    let currentTheme = "oscilloscope";
+    let activeProto = "ALL";
+    let simSpeed = 1;
+    let audioEnabled = false;
+    let audioCtx = null;
+    let packetCounter = 0;
+
+    /* ========================================================================
+       2. OPTIONAL WEB AUDIO API SYNTHESIZER (OFF BY DEFAULT)
+       ======================================================================== */
+    function playSynth(mode = "switch") {
+      if (!audioEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const cfg = IDENTITIES[currentTheme].audio;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = cfg.type;
+        const now = audioCtx.currentTime;
+        const baseFreq = mode === "packet" ? cfg.freq * 1.25 : cfg.freq;
+        const endFreq = mode === "packet" ? cfg.sweep * 1.15 : cfg.sweep;
+        const dur = mode === "packet" ? Math.min(0.05, cfg.dur) : cfg.dur;
+
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(60, endFreq), now + dur);
+
+        gain.gain.setValueAtTime(mode === "packet" ? 0.025 : 0.055, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      } catch (_) {}
+    }
+
+    /* ========================================================================
+       3. ADAPTIVE INLINE SVG ICONS (6 CORE HARNESS ICONS)
+       ======================================================================== */
+    function buildHarnessIcons(spec) {
+      const sw = spec.svgStyle.strokeWidth;
+      const lc = spec.svgStyle.linecap;
+      const common = `width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="${lc}" stroke-linejoin="round"`;
+      return [
+        { label: "RING BUFFER", svg: `<svg ${common}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v3M20 12h-3"/></svg>` },
+        { label: "MESH ROUTER", svg: `<svg ${common}><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7.2 6h9.6M6 8l5 8M18 8l-5 8"/></svg>` },
+        { label: "LUA HOOK", svg: `<svg ${common}><path d="M4 12h4l2.5-6 3 12 2.5-6h4"/></svg>` },
+        { label: "SANDBOX SHIELD", svg: `<svg ${common}><path d="M12 3l7 3.5V12c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6.5L12 3z"/></svg>` },
+        { label: "CONSENSUS", svg: `<svg ${common}><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"/><circle cx="12" cy="12" r="2.5"/></svg>` },
+        { label: "TELEMETRY", svg: `<svg ${common}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 14l3-4 3 3 4-5"/></svg>` }
+      ];
+    }
+
+    /* ========================================================================
+       4. APPLY THEME & SIGNATURE TRANSITION
+       ======================================================================== */
+    function applyTheme(themeKey, animate = true) {
+      if (!IDENTITIES[themeKey]) return;
+      currentTheme = themeKey;
+      const spec = IDENTITIES[themeKey];
+
+      if (animate) {
+        const stage = document.getElementById("transition-stage");
+        stage.className = "";
+        void stage.offsetWidth;
+        stage.classList.add(`fx-${themeKey}`);
+        playSynth("switch");
+      }
+
+      document.documentElement.setAttribute("data-theme", themeKey);
+
+      // Update Dock
+      document.querySelectorAll(".dock-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.setTheme === themeKey);
+      });
+
+      // Update Brand & Hero
+      const icons = buildHarnessIcons(spec);
+      document.getElementById("brand-mark-slot").innerHTML = icons[1].svg;
+      document.getElementById("brand-sub").textContent = spec.brandSub;
+      document.getElementById("hero-headline").innerHTML = spec.headline;
+      document.getElementById("hero-subcopy").textContent = spec.subcopy;
+      document.getElementById("canvas-mode-pill").textContent = spec.canvasMode;
+
+      document.getElementById("hero-pills").innerHTML = spec.pills
+        .map((p, i) => `<span class="pill ${i === 1 ? 'pill-secondary' : ''}">${p}</span>`)
+        .join("");
+
+      // Update DNA Inspector
+      document.getElementById("dna-name").textContent = spec.name;
+      document.getElementById("dna-mode-badge").textContent = spec.modeBadge;
+
+      document.getElementById("dna-swatches").innerHTML = spec.swatches
+        .map(s => `
+          <div class="swatch" data-copy="${s.hex}" title="Copy ${s.hex}">
+            <div class="swatch-color" style="background:${s.hex}"></div>
+            <div class="swatch-meta">
+              <span class="swatch-role">${s.role}</span>
+              <span class="swatch-hex">${s.hex}</span>
+            </div>
+          </div>
+        `).join("");
+
+      document.querySelectorAll(".swatch").forEach(el => {
+        el.addEventListener("click", () => copyText(el.dataset.copy, `Copied ${el.dataset.copy}`));
+      });
+
+      document.getElementById("dna-typography").innerHTML = `
+        <div class="type-row">
+          <div class="type-tag">DISPLAY · ${spec.fonts.display}</div>
+          <div class="type-sample-display">Tether Agent Mesh 01</div>
+        </div>
+        <div class="type-row">
+          <div class="type-tag">MONO · ${spec.fonts.mono}</div>
+          <div class="type-sample-mono">c99-ring0 -> go-mux-gw [SHM_RING · 64B · 38µs]</div>
+        </div>
+      `;
+
+      document.getElementById("dna-physics").innerHTML = `
+        <div class="phys-item"><span>RADIUS</span>${spec.physics.radius}</div>
+        <div class="phys-item"><span>BORDER</span>${spec.physics.border}</div>
+        <div class="phys-item"><span>SHADOW</span>${spec.physics.shadow}</div>
+        <div class="phys-item"><span>EASING</span>${spec.physics.easing}</div>
+      `;
+
+      document.getElementById("motion-label").textContent = `${spec.physics.easing} · ${spec.physics.dur}`;
+      replayMotionDot();
+
+      document.getElementById("dna-icons").innerHTML = icons
+        .map(ic => `<div class="icon-tile">${ic.svg}<span>${ic.label}</span></div>`)
+        .join("");
+
+      document.getElementById("dna-pills").innerHTML = spec.dnaPills
+        .map((p, i) => `<span class="pill ${i === 1 ? 'pill-secondary' : ''}">${p}</span>`)
+        .join("");
+
+      if (document.getElementById("export-modal").classList.contains("open")) {
+        renderExportModal();
+      }
+    }
+
+    function replayMotionDot() {
+      const dot = document.getElementById("motion-dot");
+      dot.style.animation = "none";
+      void dot.offsetWidth;
+      dot.style.animation = "";
+    }
+
+    /* ========================================================================
+       5. CLIPBOARD & TOAST HELPER
+       ======================================================================== */
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function copyText(text, successMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg || "Copied to clipboard");
+      } catch (_) {
+        showToast("Copy unavailable");
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* ========================================================================
+       6. POLYGLOT CODE SNIPPETS (WITH THEME-TINTED SYNTAX HIGHLIGHTING)
+       ======================================================================== */
+    const RAW_CODE = {
+      c99: `/* ring_shm.c — Zero-Copy C99 Shared-Memory Ring Buffer ABI */
+#include <stdatomic.h>
+#include <stdint.h>
+
+typedef struct __attribute__((aligned(64))) {
+    atomic_uint_fast64_t head;
+    atomic_uint_fast64_t tail;
+    uint32_t             mask;
+    uint8_t             *arena;
+} tether_ring_t;
+
+int tether_ring_push(tether_ring_t *r, uint32_t src_id, const void *buf, uint16_t len) {
+    uint64_t h = atomic_load_explicit(&r->head, memory_order_relaxed);
+    uint64_t t = atomic_load_explicit(&r->tail, memory_order_acquire);
+    if ((h - t) >= r->mask) return -1; /* backpressure */
+    uint8_t *slot = r->arena + ((h & r->mask) << 9);
+    *(uint32_t *)slot = src_id;
+    *(uint16_t *)(slot + 4) = len;
+    __builtin_memcpy(slot + 6, buf, len);
+    atomic_store_explicit(&r->head, h + 1, memory_order_release);
+    return 0;
+}`,
+      go: `// a2a_mux.go — Concurrent Go Agent-to-Agent Bidirectional Stream Router
+package mesh
+
+import (
+    "context"
+    "sync"
+)
+
+type Frame struct {
+    Src, Dst string
+    Proto    string // SHM_RING | MUX_RPC | HOOK_EVAL
+    Payload  []byte
+}
+
+type MuxRouter struct {
+    mu    sync.RWMutex
+    peers map[string]chan Frame
+}
+
+func (m *MuxRouter) Dispatch(ctx context.Context, f Frame) error {
+    m.mu.RLock()
+    ch, ok := m.peers[f.Dst]
+    m.mu.RUnlock()
+    if !ok {
+        return ErrPeerOffline
+    }
+    select {
+    case ch <- f:
+        return nil
+    case <-ctx.Done():
+        return ctx.Err()
+    }
+}`,
+      lua: `-- agent_hooks.lua — Hot-Reloadable LuaJIT Sandboxed Policy Callback
+local ffi = require("ffi")
+
+--- Executed inline on every A2A frame with zero GC pauses
+function on_a2a_frame(ctx, frame)
+    if frame.proto == "SHM_RING" and frame.bytes > 4096 then
+        ctx:metric("a2a.jumbo_frame", frame.bytes)
+    end
+
+    if frame.dst == "c99-ebpf-guard" and not ctx:verify_mtls(frame.src) then
+        return ctx:reject("ERR_UNTRUSTED_PEER")
+    end
+
+    if frame.tag == "QUORUM_VOTE" then
+        frame.priority = 1
+        ctx:forward("go-consensus", frame)
+    end
+    return ctx:allow(frame)
+end`
+    };
+
+    function highlightCode(raw) {
+      let s = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      s = s.replace(/(\/\*[\s\S]*?\*\/|\/\/.*|--.*)/g, '<span class="tok-cm">$1</span>');
+      s = s.replace(/(".*?")/g, '<span class="tok-str">$1</span>');
+      s = s.replace(/\b(typedef|struct|int|return|if|const|void|package|import|type|func|select|case|local|function|then|end|and|not)\b/g, '<span class="tok-kw">$1</span>');
+      s = s.replace(/\b(\d+)\b/g, '<span class="tok-num">$1</span>');
+      return s;
+    }
+
+    let activeLang = "c99";
+    function renderCodeTab(lang) {
+      activeLang = lang;
+      document.querySelectorAll("#code-tab-btns .code-tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.lang === lang);
+      });
+      document.getElementById("code-display").innerHTML = highlightCode(RAW_CODE[lang]);
+    }
+
+    /* ========================================================================
+       7. 6-MODULE LIVE HARNESS CUSTOMIZER & TELEMETRY RECALCULATION
+       ======================================================================== */
+    const caps = { shm: true, ebpf: true, hotreload: true, mtls: true, replay: false, crdt: false };
+
+    function renderCustomizer() {
+      let latUs = caps.shm ? 28 : 145;
+      if (caps.mtls) latUs += 10;
+      if (caps.ebpf) latUs += 4;
+      if (caps.replay) latUs += 9;
+      if (caps.crdt) latUs += 12;
+
+      let memMb = 8.2;
+      if (caps.shm) memMb += 2.0;
+      if (caps.ebpf) memMb += 0.6;
+      if (caps.hotreload) memMb += 0.6;
+      if (caps.replay) memMb += 4.8;
+      if (caps.crdt) memMb += 3.4;
+
+      const tput = (1000 / Math.max(15, latUs) * 0.54 * (agents.length / 6)).toFixed(1);
+
+      document.getElementById("tele-latency").textContent = `${latUs} µs`;
+      document.getElementById("tele-memory").textContent = `${memMb.toFixed(1)} MB`;
+      document.getElementById("tele-throughput").textContent = `${tput}k msg/s`;
+      document.getElementById("tele-agents").textContent = `${agents.length} / 12`;
+
+      document.getElementById("config-preview").textContent =
+`# tether.toml (live generated)
+[c99.core]
+zero_copy_shm = ${caps.shm}
+ebpf_syscall_guard = ${caps.ebpf}
+
+[go.a2a_mesh]
+mutual_tls = ${caps.mtls}
+crdt_shared_state = ${caps.crdt}
+
+[luajit.harness]
+hot_reload = ${caps.hotreload}
+deterministic_replay = ${caps.replay}`;
+    }
+
+    /* ========================================================================
+       8. INTERACTIVE HTML5 CANVAS A2A MESH (10 DISTINCT RENDERERS)
+       ======================================================================== */
+    const canvas = document.getElementById("a2a-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const BASE_AGENTS = [
+      { id: "c99-ring0",      rx: 0.16, ry: 0.26, layer: "c99", pulse: 0 },
+      { id: "go-mux-gw",      rx: 0.50, ry: 0.22, layer: "go",  pulse: 0 },
+      { id: "lua-planner",    rx: 0.84, ry: 0.26, layer: "lua", pulse: 0 },
+      { id: "c99-ebpf-guard", rx: 0.18, ry: 0.75, layer: "c99", pulse: 0 },
+      { id: "go-consensus",   rx: 0.50, ry: 0.79, layer: "go",  pulse: 0 },
+      { id: "lua-tool-exec",  rx: 0.82, ry: 0.75, layer: "lua", pulse: 0 }
+    ];
+
+    const EXTRA_NAMES = [
+      { id: "c99-dma-io",    layer: "c99" },
+      { id: "go-gossip-02",  layer: "go"  },
+      { id: "lua-eval-03",   layer: "lua" },
+      { id: "c99-seccomp",   layer: "c99" },
+      { id: "go-raft-peer",  layer: "go"  },
+      { id: "lua-router-04", layer: "lua" }
+    ];
+
+    let agents = [];
+    let edges = [];
+    const packets = [];
+    const ripples = [];
+    let cw = 640, ch = 440;
+
+    function resetMesh() {
+      agents = BASE_AGENTS.map(a => ({ ...a }));
+      edges = [[0,1],[1,2],[0,3],[1,4],[2,5],[3,4],[4,5],[0,4],[1,5]];
+      packets.length = 0;
+      ripples.length = 0;
+      renderCustomizer();
+    }
+
+    function spawnAgent() {
+      if (agents.length >= 12) {
+        showToast("Max 12 agents reached in live mesh");
+        return;
+      }
+      const extra = EXTRA_NAMES[agents.length - 6];
+      const angle = (agents.length - 6) * 1.15 + 0.5;
+      const rx = Math.max(0.12, Math.min(0.88, 0.5 + Math.cos(angle) * 0.34));
+      const ry = Math.max(0.16, Math.min(0.84, 0.5 + Math.sin(angle) * 0.28));
+      const newIdx = agents.length;
+      agents.push({ id: extra.id, rx, ry, layer: extra.layer, pulse: 1 });
+      // Connect to 2 nearest peers
+      edges.push([newIdx, 1], [newIdx, 4]);
+      renderCustomizer();
+      dispatchFromNode(newIdx);
+      showToast(`Spawned agent ${extra.id}`);
+    }
+
+    function resizeCanvas() {
+      const stage = document.getElementById("canvas-stage");
+      const rect = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cw = Math.max(300, rect.width);
+      ch = Math.max(340, rect.height);
+      canvas.width = cw * dpr;
+      canvas.height = ch * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function getNodePos(idx) {
+      const a = agents[idx];
+      return { x: a.rx * cw, y: a.ry * ch };
+    }
+
+    function decodeFrame(frameObj, entryEl) {
+      document.querySelectorAll(".log-entry").forEach(el => el.classList.remove("selected"));
+      if (entryEl) entryEl.classList.add("selected");
+      document.getElementById("decoder-id").textContent = `${frameObj.hex} · ${frameObj.proto}`;
+      const body = frameObj.proto === "HOOK_EVAL"
+        ? `-- LuaJIT payload\nreturn { tag="POLICY_OK", src="${frameObj.from}", dst="${frameObj.to}", us=${frameObj.us} }`
+        : `HDR: ${frameObj.hex} 00 40 FF 01 | LEN: ${frameObj.bytes}B\n{"src":"${frameObj.from}","dst":"${frameObj.to}","proto":"${frameObj.proto}","latency_us":${frameObj.us}}`;
+      document.getElementById("decoder-content").textContent = body;
+    }
+
+    function appendWireLog(fromId, toId, proto, bytes) {
+      const list = document.getElementById("wire-log-list");
+      const now = new Date();
+      const ts = now.toTimeString().split(" ")[0] + "." + String(now.getMilliseconds()).padStart(3, "0");
+      const hex = "0x" + Math.floor(Math.random() * 65535).toString(16).toUpperCase().padStart(4, "0");
+      const us = proto === "SHM_RING" ? 28 + Math.floor(Math.random() * 14) : proto === "MUX_RPC" ? 64 + Math.floor(Math.random() * 25) : 95 + Math.floor(Math.random() * 35);
+      const frameObj = { from: fromId, to: toId, proto, bytes, hex, us, ts };
+
+      const item = document.createElement("div");
+      item.className = "log-entry";
+      item.innerHTML = `
+        <div class="log-top">
+          <span class="log-route">${fromId} → ${toId}</span>
+          <span class="log-badge">${proto}</span>
+        </div>
+        <div class="log-meta">
+          <span>${ts} · ${us}µs</span>
+          <span>${bytes}B · ${hex}</span>
+        </div>
+      `;
+      item.addEventListener("click", () => decodeFrame(frameObj, item));
+      list.prepend(item);
+      if (packetCounter === 0) decodeFrame(frameObj, item);
+      packetCounter++;
+      while (list.children.length > 20) list.removeChild(list.lastChild);
+    }
+
+    function pickProto() {
+      if (activeProto !== "ALL") return activeProto;
+      const list = ["SHM_RING", "MUX_RPC", "HOOK_EVAL"];
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function spawnPacket(fromIdx, toIdx, proto = pickProto(), silent = false) {
+      if (!agents[fromIdx] || !agents[toIdx]) return;
+      const speedMap = { SHM_RING: 0.024, MUX_RPC: 0.016, HOOK_EVAL: 0.012 };
+      const bytes = proto === "SHM_RING" ? 64 : proto === "MUX_RPC" ? 256 : 128;
+      packets.push({
+        from: fromIdx,
+        to: toIdx,
+        t: 0,
+        speed: (speedMap[proto] + Math.random() * 0.004),
+        proto,
+        hex: "0x" + Math.floor(Math.random() * 255).toString(16).toUpperCase().padStart(2, "0")
+      });
+      agents[fromIdx].pulse = 1;
+      appendWireLog(agents[fromIdx].id, agents[toIdx].id, proto, bytes);
+      if (!silent) playSynth("packet");
+    }
+
+    function dispatchFromNode(nodeIdx) {
+      edges.forEach(([a, b]) => {
+        if (a === nodeIdx) spawnPacket(a, b);
+        else if (b === nodeIdx) spawnPacket(b, a);
+      });
+    }
+
+    function triggerSwarmConsensus() {
+      const seq = [[0,1,"SHM_RING"],[1,2,"MUX_RPC"],[2,5,"HOOK_EVAL"],[5,4,"MUX_RPC"],[4,3,"SHM_RING"],[3,0,"SHM_RING"],[1,4,"MUX_RPC"]];
+      seq.forEach(([a, b, p], idx) => setTimeout(() => spawnPacket(a, b, p, idx > 0), idx * 100));
+      showToast("Swarm Consensus Raft Cascade Dispatched");
+    }
+
+    function triggerStressBurst() {
+      for (let i = 0; i < 18; i++) {
+        setTimeout(() => {
+          const e = edges[Math.floor(Math.random() * edges.length)];
+          const dir = Math.random() > 0.5 ? [e[0], e[1]] : [e[1], e[0]];
+          spawnPacket(dir[0], dir[1], pickProto(), i > 1);
+        }, i * 45);
+      }
+      showToast("Stress Burst: 18 Concurrent A2A Frames Fired");
+    }
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      let hit = -1;
+      agents.forEach((_, i) => {
+        const p = getNodePos(i);
+        if (Math.hypot(mx - p.x, my - p.y) < 34) hit = i;
+      });
+      if (hit !== -1) dispatchFromNode(hit);
+      else {
+        const e = edges[Math.floor(Math.random() * edges.length)];
+        spawnPacket(e[0], e[1]);
+      }
+    });
+
+    function evalEdgePoint(p1, p2, t, theme) {
+      if (theme === "atelier" || theme === "oscilloscope") {
+        const midX = p1.x + (p2.x - p1.x) * 0.5;
+        if (t < 0.33) { const k = t / 0.33; return { x: p1.x + (midX - p1.x) * k, y: p1.y }; }
+        if (t < 0.66) { const k = (t - 0.33) / 0.33; return { x: midX, y: p1.y + (p2.y - p1.y) * k }; }
+        const k = (t - 0.66) / 0.34; return { x: midX + (p2.x - midX) * k, y: p2.y };
+      }
+      if (["synapse", "chassis", "nocturne", "aero", "sumi"].includes(theme)) {
+        const droop = theme === "chassis" ? 44 : theme === "sumi" ? 22 : -28;
+        const cx = (p1.x + p2.x) * 0.5;
+        const cy = (p1.y + p2.y) * 0.5 + droop;
+        const inv = 1 - t;
+        return {
+          x: inv * inv * p1.x + 2 * inv * t * cx + t * t * p2.x,
+          y: inv * inv * p1.y + 2 * inv * t * cy + t * t * p2.y
+        };
+      }
+      return { x: p1.x + (p2.x - p1.x) * t, y: p1.y + (p2.y - p1.y) * t };
+    }
+
+    function drawCanvas(time) {
+      ctx.clearRect(0, 0, cw, ch);
+      const tSec = time * 0.001;
+
+      // 1. CANVAS BACKDROP PER IDENTITY
+      if (currentTheme === "oscilloscope") {
+        ctx.fillStyle = "#050906"; ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = "rgba(0,255,102,0.09)"; ctx.lineWidth = 1;
+        for (let x = 0; x < cw; x += 32) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,ch); ctx.stroke(); }
+        for (let y = 0; y < ch; y += 32) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cw,y); ctx.stroke(); }
+      } else if (currentTheme === "atelier") {
+        ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = "rgba(11,37,69,0.07)"; ctx.lineWidth = 1;
+        for (let x = 0; x < cw; x += 28) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,ch); ctx.stroke(); }
+        for (let y = 0; y < ch; y += 28) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cw,y); ctx.stroke(); }
+      } else if (currentTheme === "synapse") {
+        ctx.fillStyle = "#040812"; ctx.fillRect(0, 0, cw, ch);
+      } else if (currentTheme === "chassis") {
+        ctx.fillStyle = "#EFECE4"; ctx.fillRect(0, 0, cw, ch);
+        ctx.fillStyle = "rgba(24,24,27,0.14)";
+        for (let x = 12; x < cw; x += 20) for (let y = 12; y < ch; y += 20) ctx.fillRect(x, y, 2, 2);
+      } else if (currentTheme === "nocturne") {
+        ctx.fillStyle = "#0A0908"; ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = "rgba(200,169,110,0.08)"; ctx.lineWidth = 1;
+        [80, 150, 220].forEach(r => { ctx.beginPath(); ctx.arc(cw*0.5, ch*0.52, r, 0, Math.PI*2); ctx.stroke(); });
+      } else if (currentTheme === "riso") {
+        ctx.fillStyle = "#FAF5E8"; ctx.fillRect(0, 0, cw, ch);
+        ctx.fillStyle = "rgba(0,71,255,0.1)";
+        for (let x = 10; x < cw; x += 18) for (let y = 10; y < ch; y += 18) { ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI*2); ctx.fill(); }
+      } else if (currentTheme === "aero") {
+        const g = ctx.createLinearGradient(0, 0, 0, ch);
+        g.addColorStop(0, "#E4F6FF"); g.addColorStop(1, "#C3EAFF");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+      } else if (currentTheme === "tactical") {
+        ctx.fillStyle = "#060A0D"; ctx.fillRect(0, 0, cw, ch);
+        const cx = cw * 0.5, cy = ch * 0.52;
+        ctx.strokeStyle = "rgba(52,211,153,0.16)"; ctx.lineWidth = 1;
+        [75, 145, 215].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke(); });
+        // Rotating radar sweep beam
+        const ang = (tSec * 0.9) % (Math.PI * 2);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 230, 0, 0.35); ctx.closePath();
+        ctx.fillStyle = "rgba(52,211,153,0.09)"; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(230, 0);
+        ctx.strokeStyle = "rgba(52,211,153,0.5)"; ctx.stroke();
+        ctx.restore();
+      } else if (currentTheme === "sumi") {
+        ctx.fillStyle = "#F5F1E8"; ctx.fillRect(0, 0, cw, ch);
+      } else if (currentTheme === "vapor") {
+        ctx.fillStyle = "#090214"; ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = "rgba(0,245,255,0.12)"; ctx.lineWidth = 1;
+        const horizon = ch * 0.45;
+        for (let y = horizon; y < ch; y += 26) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); }
+        for (let i = -6; i <= 6; i++) { ctx.beginPath(); ctx.moveTo(cw * 0.5 + i * 34, horizon); ctx.lineTo(cw * 0.5 + i * 110, ch); ctx.stroke(); }
+      }
+
+      // 2. EDGES PER IDENTITY
+      edges.forEach(([a, b]) => {
+        if (!agents[a] || !agents[b]) return;
+        const p1 = getNodePos(a), p2 = getNodePos(b);
+        ctx.beginPath();
+        if (currentTheme === "atelier" || currentTheme === "oscilloscope") {
+          const midX = p1.x + (p2.x - p1.x) * 0.5;
+          ctx.moveTo(p1.x, p1.y); ctx.lineTo(midX, p1.y); ctx.lineTo(midX, p2.y); ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = currentTheme === "atelier" ? "rgba(11,37,69,0.28)" : "rgba(0,255,102,0.28)";
+          ctx.lineWidth = 1.2; ctx.stroke();
+        } else if (["synapse", "chassis", "nocturne", "aero", "sumi"].includes(currentTheme)) {
+          const droop = currentTheme === "chassis" ? 44 : currentTheme === "sumi" ? 22 : -28;
+          ctx.moveTo(p1.x, p1.y);
+          ctx.quadraticCurveTo((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5 + droop, p2.x, p2.y);
+          ctx.strokeStyle = currentTheme === "chassis" ? "#18181B"
+            : currentTheme === "synapse" ? "rgba(0,240,208,0.25)"
+            : currentTheme === "nocturne" ? "rgba(200,169,110,0.2)"
+            : currentTheme === "aero" ? "rgba(0,136,238,0.35)"
+            : "rgba(26,25,23,0.25)";
+          ctx.lineWidth = currentTheme === "chassis" ? 3 : 1.5;
+          ctx.stroke();
+        } else {
+          ctx.setLineDash(currentTheme === "riso" || currentTheme === "tactical" ? [5, 5] : []);
+          ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = currentTheme === "riso" ? "rgba(21,21,25,0.38)"
+            : currentTheme === "tactical" ? "rgba(255,176,0,0.3)"
+            : "rgba(255,42,133,0.45)";
+          ctx.lineWidth = currentTheme === "vapor" ? 1.8 : 1.2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      });
+
+      // 3. RIPPLES (Aero water rings, Sumi ink diffusion, Riso starbursts)
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += 1.4 * simSpeed;
+        rp.a -= 0.022 * simSpeed;
+        if (rp.a <= 0) { ripples.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = rp.a;
+        ctx.strokeStyle = currentTheme === "aero" ? "#0088EE" : currentTheme === "sumi" ? "#1A1917" : currentTheme === "riso" ? "#FF2E63" : "#00F5FF";
+        ctx.lineWidth = currentTheme === "sumi" ? 2.5 : 1.5;
+        ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. PACKETS IN FLIGHT
+      for (let i = packets.length - 1; i >= 0; i--) {
+        const pk = packets[i];
+        pk.t += pk.speed * simSpeed;
+        if (pk.t >= 1) {
+          if (agents[pk.to]) {
+            agents[pk.to].pulse = 1;
+            const dest = getNodePos(pk.to);
+            ripples.push({ x: dest.x, y: dest.y, r: 10, a: 0.75 });
+          }
+          packets.splice(i, 1);
+          continue;
+        }
+        const pos = evalEdgePoint(getNodePos(pk.from), getNodePos(pk.to), pk.t, currentTheme);
+
+        if (currentTheme === "oscilloscope") {
+          ctx.fillStyle = pk.proto === "SHM_RING" ? "#00FF66" : "#FFB800";
+          ctx.fillRect(pos.x - 4, pos.y - 4, 8, 8);
+        } else if (currentTheme === "atelier") {
+          ctx.fillStyle = pk.proto === "SHM_RING" ? "#E63946" : "#0B2545";
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, 4.2, 0, Math.PI * 2); ctx.fill();
+        } else if (currentTheme === "synapse") {
+          const c = pk.proto === "SHM_RING" ? "#00F0D0" : pk.proto === "MUX_RPC" ? "#C084FC" : "#38BDF8";
+          ctx.save(); ctx.shadowBlur = 14; ctx.shadowColor = c; ctx.fillStyle = c;
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        } else if (currentTheme === "chassis") {
+          ctx.fillStyle = pk.proto === "SHM_RING" ? "#FF4F00" : "#FFD600";
+          ctx.strokeStyle = "#18181B"; ctx.lineWidth = 2;
+          ctx.fillRect(pos.x - 5.5, pos.y - 5.5, 11, 11); ctx.strokeRect(pos.x - 5.5, pos.y - 5.5, 11, 11);
+        } else if (currentTheme === "nocturne") {
+          ctx.save(); ctx.shadowBlur = 10; ctx.shadowColor = "#C8A96E"; ctx.fillStyle = "#F2ECE1";
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        } else if (currentTheme === "riso") {
+          ctx.fillStyle = "#0047FF"; ctx.fillRect(pos.x - 5, pos.y - 5, 8, 8);
+          ctx.fillStyle = "#FF2E63"; ctx.fillRect(pos.x - 2, pos.y - 2, 8, 8);
+        } else if (currentTheme === "aero") {
+          ctx.fillStyle = "#0088EE"; ctx.beginPath(); ctx.arc(pos.x, pos.y, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(pos.x - 1.5, pos.y - 1.5, 1.8, 0, Math.PI * 2); ctx.fill();
+        } else if (currentTheme === "tactical") {
+          ctx.fillStyle = "#FFB000"; ctx.fillRect(pos.x - 3.5, pos.y - 3.5, 7, 7);
+          ctx.font = "9px 'Share Tech Mono'"; ctx.fillStyle = "#34D399";
+          ctx.fillText(pk.hex, pos.x + 8, pos.y - 4);
+        } else if (currentTheme === "sumi") {
+          ctx.fillStyle = pk.proto === "SHM_RING" ? "#C8352B" : "#1A1917";
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, 4, 0, Math.PI * 2); ctx.fill();
+        } else if (currentTheme === "vapor") {
+          ctx.save(); ctx.shadowBlur = 14; ctx.shadowColor = "#00F5FF"; ctx.fillStyle = "#FFD23F";
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+      }
+
+      // 5. AGENT NODES PER IDENTITY
+      agents.forEach((ag, idx) => {
+        const p = getNodePos(idx);
+        ag.pulse = Math.max(0, ag.pulse - 0.03 * simSpeed);
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+
+        if (currentTheme === "oscilloscope") {
+          const s = 14 + ag.pulse * 4;
+          ctx.fillStyle = "#0B120D"; ctx.strokeStyle = ag.pulse > 0.15 ? "#FFB800" : "#00FF66"; ctx.lineWidth = 1.5;
+          ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2); ctx.strokeRect(p.x - s, p.y - s, s * 2, s * 2);
+          ctx.fillStyle = "#D7F9E1"; ctx.fillText(ag.id, p.x, p.y + s + 13);
+        } else if (currentTheme === "atelier") {
+          const r = 13 + ag.pulse * 3;
+          ctx.fillStyle = "#FFFFFF"; ctx.strokeStyle = "#0B2545"; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "#E63946";
+          ctx.beginPath(); ctx.moveTo(p.x - 5, p.y); ctx.lineTo(p.x + 5, p.y); ctx.moveTo(p.x, p.y - 5); ctx.lineTo(p.x, p.y + 5); ctx.stroke();
+          ctx.fillStyle = "#0B2545"; ctx.fillText(ag.id, p.x, p.y + r + 14);
+        } else if (currentTheme === "synapse") {
+          const r = 14 + Math.sin(tSec * 2.2 + idx) * 2 + ag.pulse * 5;
+          ctx.save(); ctx.shadowBlur = 16; ctx.shadowColor = "rgba(0,240,208,0.5)";
+          ctx.fillStyle = "rgba(14,24,46,0.9)"; ctx.strokeStyle = ag.layer === "lua" ? "#C084FC" : "#00F0D0"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+          ctx.fillStyle = "#E6F8FF"; ctx.fillText(ag.id, p.x, p.y + 30);
+        } else if (currentTheme === "chassis") {
+          const w = 96, h = 30;
+          ctx.fillStyle = "#18181B"; ctx.fillRect(p.x - w/2 + 3, p.y - h/2 + 3, w, h);
+          ctx.fillStyle = ag.pulse > 0.2 ? "#FFD600" : "#FBF9F4"; ctx.strokeStyle = "#18181B"; ctx.lineWidth = 2.2;
+          ctx.fillRect(p.x - w/2, p.y - h/2, w, h); ctx.strokeRect(p.x - w/2, p.y - h/2, w, h);
+          ctx.fillStyle = ag.layer === "c99" ? "#FF4F00" : "#18181B";
+          ctx.beginPath(); ctx.arc(p.x - w/2 + 9, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#18181B"; ctx.font = "700 8.5px 'Space Mono'"; ctx.fillText(ag.id, p.x + 5, p.y + 3);
+        } else if (currentTheme === "nocturne") {
+          const r = 12 + ag.pulse * 4;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = "#141210"; ctx.strokeStyle = "#C8A96E"; ctx.lineWidth = 1.2;
+          ctx.fillRect(-r/1.4, -r/1.4, r*1.4, r*1.4); ctx.strokeRect(-r/1.4, -r/1.4, r*1.4, r*1.4); ctx.restore();
+          ctx.fillStyle = "#F2ECE1"; ctx.fillText(ag.id, p.x, p.y + 27);
+        } else if (currentTheme === "riso") {
+          const r = 14 + ag.pulse * 4;
+          ctx.strokeStyle = "#0047FF"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x - 3, p.y - 2, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = "#FF2E63"; ctx.beginPath(); ctx.arc(p.x + 3, p.y + 2, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = "#FFFDF7"; ctx.strokeStyle = "#151519"; ctx.beginPath(); ctx.arc(p.x, p.y, r - 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#151519"; ctx.fillText(ag.id, p.x, p.y + r + 15);
+        } else if (currentTheme === "aero") {
+          const r = 15 + ag.pulse * 4;
+          const grad = ctx.createRadialGradient(p.x - 5, p.y - 5, 2, p.x, p.y, r);
+          grad.addColorStop(0, "#FFFFFF"); grad.addColorStop(0.55, "#4CC3FF"); grad.addColorStop(1, "#0077CC");
+          ctx.fillStyle = grad; ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#0A2E4D"; ctx.fillText(ag.id, p.x, p.y + r + 14);
+        } else if (currentTheme === "tactical") {
+          const r = 14 + ag.pulse * 4;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = "#0C1318"; ctx.strokeStyle = ag.pulse > 0.2 ? "#FF3B30" : "#34D399"; ctx.lineWidth = 1.5;
+          ctx.fillRect(-r/1.5, -r/1.5, r*1.33, r*1.33); ctx.strokeRect(-r/1.5, -r/1.5, r*1.33, r*1.33); ctx.restore();
+          ctx.fillStyle = "#FFB000"; ctx.fillText(ag.id, p.x, p.y + 28);
+        } else if (currentTheme === "sumi") {
+          const r = 14 + ag.pulse * 3;
+          ctx.strokeStyle = ag.pulse > 0.2 ? "#C8352B" : "#1A1917"; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0.2, Math.PI * 1.92); ctx.stroke();
+          ctx.fillStyle = "#1A1917"; ctx.fillText(ag.id, p.x, p.y + r + 15);
+        } else if (currentTheme === "vapor") {
+          const r = 14 + ag.pulse * 4;
+          ctx.save(); ctx.shadowBlur = 14; ctx.shadowColor = "#FF2A85";
+          ctx.fillStyle = "#16082E"; ctx.strokeStyle = "#00F5FF"; ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (Math.PI / 3) * k;
+            const hx = p.x + Math.cos(a) * r, hy = p.y + Math.sin(a) * r;
+            k === 0 ? ctx.moveTo(hx, hy) : ctx.lineTo(hx, hy);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+          ctx.fillStyle = "#F8E8FF"; ctx.fillText(ag.id, p.x, p.y + r + 15);
+        }
+      });
+
+      requestAnimationFrame(drawCanvas);
+    }
+
+    /* ========================================================================
+       9. EXPORT DESIGN TOKENS MODAL (CSS / JSON / ALL 10)
+       ======================================================================== */
+    let exportFmt = "css";
+    function buildExportString() {
+      const spec = IDENTITIES[currentTheme];
+      const cs = getComputedStyle(document.documentElement);
+      if (exportFmt === "css") {
+        return `/* TETHER Design Identity: ${spec.name} */
+:root {
+  --tether-bg: ${cs.getPropertyValue("--bg").trim()};
+  --tether-surface: ${cs.getPropertyValue("--surface").trim()};
+  --tether-text: ${cs.getPropertyValue("--text").trim()};
+  --tether-accent: ${cs.getPropertyValue("--accent").trim()};
+  --tether-accent-2: ${cs.getPropertyValue("--accent-2").trim()};
+  --tether-border: ${cs.getPropertyValue("--border").trim()};
+  --tether-radius: ${cs.getPropertyValue("--radius").trim()};
+  --tether-font-display: ${cs.getPropertyValue("--font-display").trim()};
+  --tether-font-mono: ${cs.getPropertyValue("--font-mono").trim()};
+  --tether-ease: ${cs.getPropertyValue("--ease").trim()};
+}`;
+      }
+      if (exportFmt === "json") {
+        return JSON.stringify({
+          identity: currentTheme,
+          name: spec.name,
+          tagline: spec.tagline,
+          swatches: spec.swatches,
+          fonts: spec.fonts,
+          physics: spec.physics,
+          pills: spec.pills
+        }, null, 2);
+      }
+      const summary = {};
+      THEME_ORDER.forEach(k => {
+        summary[k] = {
+          name: IDENTITIES[k].name,
+          tagline: IDENTITIES[k].tagline,
+          fonts: IDENTITIES[k].fonts,
+          accent: IDENTITIES[k].swatches[2].hex
+        };
+      });
+      return JSON.stringify(summary, null, 2);
+    }
+
+    function renderExportModal() {
+      document.querySelectorAll("#export-format-tabs .code-tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.fmt === exportFmt);
+      });
+      document.getElementById("export-code-pre").textContent = buildExportString();
+    }
+
+    function openExportModal() {
+      renderExportModal();
+      document.getElementById("export-modal").classList.add("open");
+    }
+
+    function closeExportModal() {
+      document.getElementById("export-modal").classList.remove("open");
+    }
+
+    /* ========================================================================
+       10. EVENT WIRING & BOOTSTRAP
+       ======================================================================== */
+    document.querySelectorAll(".dock-tab").forEach(btn => {
+      btn.addEventListener("click", () => applyTheme(btn.dataset.setTheme, true));
+    });
+
+    document.getElementById("cycle-theme-btn").addEventListener("click", () => {
+      const next = THEME_ORDER[(THEME_ORDER.indexOf(currentTheme) + 1) % THEME_ORDER.length];
+      applyTheme(next, true);
+    });
+
+    document.getElementById("random-theme-btn").addEventListener("click", () => {
+      const others = THEME_ORDER.filter(t => t !== currentTheme);
+      applyTheme(others[Math.floor(Math.random() * others.length)], true);
+    });
+
+    document.getElementById("audio-toggle-btn").addEventListener("click", (e) => {
+      audioEnabled = !audioEnabled;
+      e.currentTarget.classList.toggle("audio-on", audioEnabled);
+      e.currentTarget.textContent = audioEnabled ? "🔊 FX" : "🔇 FX";
+      if (audioEnabled) playSynth("switch");
+      showToast(audioEnabled ? "Web Audio Theme FX Enabled" : "Web Audio FX Muted");
+    });
+
+    document.getElementById("export-tokens-btn").addEventListener("click", openExportModal);
+    document.getElementById("dna-export-btn").addEventListener("click", openExportModal);
+    document.getElementById("close-modal-btn").addEventListener("click", closeExportModal);
+    document.getElementById("export-modal").addEventListener("click", (e) => {
+      if (e.target.id === "export-modal") closeExportModal();
+    });
+
+    document.querySelectorAll("#export-format-tabs .code-tab").forEach(b => {
+      b.addEventListener("click", () => { exportFmt = b.dataset.fmt; renderExportModal(); });
+    });
+    document.getElementById("copy-export-btn").addEventListener("click", () => {
+      copyText(buildExportString(), `Copied ${exportFmt.toUpperCase()} Design Tokens`);
+    });
+
+    // Keyboard shortcuts: 1-9, 0, R, Space, Escape
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (e.key === "Escape") { closeExportModal(); return; }
+      if (e.key === "0") { applyTheme(THEME_ORDER[9], true); return; }
+      const n = parseInt(e.key, 10);
+      if (n >= 1 && n <= 9) { applyTheme(THEME_ORDER[n - 1], true); return; }
+      if (e.key.toLowerCase() === "r") {
+        const others = THEME_ORDER.filter(t => t !== currentTheme);
+        applyTheme(others[Math.floor(Math.random() * others.length)], true);
+      } else if (e.code === "Space" && e.target.tagName !== "BUTTON") {
+        e.preventDefault();
+        dispatchFromNode(1);
+      }
+    });
+
+    // Nocturne cursor-following gold sheen
+    document.addEventListener("mousemove", (e) => {
+      if (currentTheme !== "nocturne") return;
+      document.querySelectorAll(".card").forEach(card => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        card.style.setProperty("--my", `${e.clientY - r.top}px`);
+      });
+    });
+
+    // Mesh controls
+    document.querySelectorAll(".proto-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        activeProto = b.dataset.proto;
+        document.querySelectorAll(".proto-btn").forEach(x => x.classList.toggle("active", x === b));
+        document.getElementById("log-proto-indicator").textContent = activeProto;
+        dispatchFromNode(1);
+      });
+    });
+
+    document.querySelectorAll(".speed-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        simSpeed = parseFloat(b.dataset.speed);
+        document.querySelectorAll(".speed-btn").forEach(x => x.classList.toggle("active", x === b));
+      });
+    });
+
+    document.getElementById("swarm-btn").addEventListener("click", triggerSwarmConsensus);
+    document.getElementById("cta-swarm").addEventListener("click", () => {
+      document.getElementById("mesh-section").scrollIntoView({ behavior: "smooth" });
+      setTimeout(triggerSwarmConsensus, 300);
+    });
+    document.getElementById("burst-btn").addEventListener("click", triggerStressBurst);
+    document.getElementById("spawn-btn").addEventListener("click", spawnAgent);
+    document.getElementById("reset-mesh-btn").addEventListener("click", () => { resetMesh(); showToast("Mesh reset to 6 core agents"); });
+
+    // Code tabs & copy
+    document.querySelectorAll("#code-tab-btns .code-tab").forEach(b => {
+      b.addEventListener("click", () => renderCodeTab(b.dataset.lang));
+    });
+    document.getElementById("copy-code-btn").addEventListener("click", () => {
+      copyText(RAW_CODE[activeLang], `Copied ${activeLang.toUpperCase()} source`);
+    });
+
+    // 6-module harness toggles
+    document.querySelectorAll(".toggle-row").forEach(row => {
+      row.addEventListener("click", () => {
+        const c = row.dataset.cap;
+        caps[c] = !caps[c];
+        row.classList.toggle("on", caps[c]);
+        renderCustomizer();
+        showToast(`${c.toUpperCase()} ${caps[c] ? "ENABLED" : "DISABLED"}`);
+      });
+    });
+
+    // Motion curve click-to-replay
+    document.getElementById("motion-track").addEventListener("click", replayMotionDot);
+
+    // Ambient A2A traffic
+    setInterval(() => {
+      if (!edges.length) return;
+      const e = edges[Math.floor(Math.random() * edges.length)];
+      const dir = Math.random() > 0.5 ? [e[0], e[1]] : [e[1], e[0]];
+      spawnPacket(dir[0], dir[1], pickProto(), true);
+    }, 1700);
+
+    // Boot
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("load", () => {
+      resetMesh();
+      applyTheme("oscilloscope", false);
+      renderCodeTab("c99");
+      resizeCanvas();
+      spawnPacket(0, 1, "SHM_RING", true);
+      spawnPacket(1, 2, "MUX_RPC", true);
+      requestAnimationFrame(drawCanvas);
+    });
+  </script>
+</body>
+</html>

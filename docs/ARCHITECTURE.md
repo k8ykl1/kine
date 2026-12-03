@@ -45,12 +45,13 @@ The C host calls these globals on the `harness` table:
 | `harness.on_ipc_message(raw_json_line)` | Main thread, per NDJSON line from `harnessd` |
 | `harness.on_reload()` | Immediately after hot-reloading Lua scripts |
 
-### Hot reload
+### Hot reload & 5-pillar style engine
 
-Saving any `.lua` file in `ui/lua/`, `~/.harness/themes/`, or `~/.harness/ui/`
+Saving any `.lua` file in `ui/lua/**` (`blocks/`, `themes/`, `shapes/`, `fonts/`,
+`icons/`, `motion/`) or `~/.harness/{themes,shapes,fonts,icons,motion,ui}/`
 triggers a host reload in **under 10 ms**. The `harnessd` socket is untouched,
-and UI state survives the reload because it is stashed in
-`_G.__HARNESS_STATE` (see `ui/lua/state.lua`).
+and UI state + selected style pillars persist across reloads in
+`_G.__HARNESS_STATE` (see `ui/lua/state.lua` and `ui/lua/style.lua`).
 
 ## 2. Storage model & `~/.harness/`
 

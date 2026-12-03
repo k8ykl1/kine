@@ -6,6 +6,7 @@
  * take down the host or leave Clay elements unbalanced.
  */
 #include "ui_host.h"
+#include "render.h"
 #include "clay.h"
 
 #include <math.h>
@@ -13,22 +14,138 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dirent.h>
+#endif
+
 /* LuaJIT exposes the 5.1 length API under a different name. */
 #if defined(LUA_VERSION_NUM) && LUA_VERSION_NUM < 502
 #define lua_rawlen(L, idx) lua_objlen((L), (idx))
 #endif
 
+#define MAX_SCROLL_STATES 32
+
+typedef struct {
+    uint32_t id;
+    float last_max_y;
+    bool sticky;
+    bool used;
+} ScrollState;
+
 static HarnessUIHost *g_host = NULL;
 static const HarnessHostVTable *g_vt = NULL;
 
-static int g_click_ref = LUA_NOREF;      /* id -> function (rebuilt every frame) */
-static int g_input_ref = LUA_NOREF;      /* id -> true (rebuilt every frame) */
+static int g_click_ref = LUA_NOREF;      /* id -> function (per-frame) */
+static int g_input_ref = LUA_NOREF;      /* id -> true (per-frame) */
 static int g_ipc_ref = LUA_NOREF;        /* event -> {function,...} */
-static int g_inputs_ref = LUA_NOREF;     /* id -> {value,on_change,on_submit} */
+static int g_inputs_ref = LUA_NOREF;     /* id -> {value,on_change,on_submit,__render_tmp} */
 static int g_theme_ref = LUA_NOREF;      /* current theme table */
 
+static ScrollState g_scrolls[MAX_SCROLL_STATES];
 static char g_density[32] = "comfortable";
 static char g_focused[128] = "";
+
+#define FRAME_CHUNK_DEFAULT (512u * 1024u)
+
+typedef struct FrameChunk {
+    struct FrameChunk *next;
+    size_t cap;
+    size_t used;
+    double align_pad;
+    char data[];
+} FrameChunk;
+
+static FrameChunk *g_arena_head = NULL;
+static FrameChunk *g_arena_cur = NULL;
+static bool g_arena_atexit = false;
+
+static void arena_free_all(void) {
+    FrameChunk *c = g_arena_head;
+    while (c) {
+        FrameChunk *next = c->next;
+        free(c);
+        c = next;
+    }
+    g_arena_head = NULL;
+    g_arena_cur = NULL;
+}
+
+static void arena_reset(void) {
+    for (FrameChunk *c = g_arena_head; c; c = c->next) {
+        c->used = 0;
+    }
+    g_arena_cur = g_arena_head;
+}
+
+static void *arena_alloc(size_t size, size_t align) {
+    if (align < 1) {
+        align = 1;
+    }
+    size_t need = size + align;
+    FrameChunk *c = g_arena_cur;
+    while (c) {
+        size_t off = (c->used + align - 1) & ~(align - 1);
+        if (off + size <= c->cap) {
+            c->used = off + size;
+            g_arena_cur = c;
+            return c->data + off;
+        }
+        c = c->next;
+    }
+    size_t cap = FRAME_CHUNK_DEFAULT;
+    if (need > cap) {
+        cap = need;
+    }
+    FrameChunk *nc = (FrameChunk *)malloc(sizeof(FrameChunk) + cap);
+    if (!nc) {
+        return NULL;
+    }
+    nc->next = NULL;
+    nc->cap = cap;
+    nc->used = size;
+    if (!g_arena_head) {
+        g_arena_head = nc;
+        if (!g_arena_atexit) {
+            g_arena_atexit = true;
+            atexit(arena_free_all);
+        }
+    } else {
+        FrameChunk *tail = g_arena_head;
+        while (tail->next) {
+            tail = tail->next;
+        }
+        tail->next = nc;
+    }
+    g_arena_cur = nc;
+    return nc->data;
+}
+
+static Clay_String arena_clay_lstring(const char *s, size_t len) {
+    Clay_String out;
+    out.isStaticallyAllocated = false;
+    if (!s || len == 0) {
+        out.length = 0;
+        out.chars = "";
+        return out;
+    }
+    char *copy = (char *)arena_alloc(len + 1, 1);
+    if (!copy) {
+        out.length = 0;
+        out.chars = "";
+        return out;
+    }
+    memcpy(copy, s, len);
+    copy[len] = '\0';
+    out.length = (int32_t)len;
+    out.chars = copy;
+    return out;
+}
+
+static Clay_String arena_clay_string(const char *s) {
+    return arena_clay_lstring(s, s ? strlen(s) : 0);
+}
 
 /* ------------------------------------------------------------------ utils */
 
@@ -99,6 +216,20 @@ static Clay_SizingAxis make_sizing(lua_State *L, int idx, const char *key) {
     return axis;
 }
 
+static uint16_t opt_u16_field(lua_State *L, int tbl_idx, const char *key, uint16_t def) {
+    lua_getfield(L, tbl_idx, key);
+    uint16_t out = lua_isnumber(L, -1) ? (uint16_t)lua_tointeger(L, -1) : def;
+    lua_pop(L, 1);
+    return out;
+}
+
+static float opt_f32_field(lua_State *L, int tbl_idx, const char *key, float def) {
+    lua_getfield(L, tbl_idx, key);
+    float out = lua_isnumber(L, -1) ? (float)lua_tonumber(L, -1) : def;
+    lua_pop(L, 1);
+    return out;
+}
+
 static Clay_Padding make_padding(lua_State *L, int idx) {
     Clay_Padding p = {0, 0, 0, 0};
     lua_getfield(L, idx, "padding");
@@ -106,21 +237,52 @@ static Clay_Padding make_padding(lua_State *L, int idx) {
         uint16_t v = (uint16_t)lua_tointeger(L, -1);
         p.left = p.right = p.top = p.bottom = v;
     } else if (lua_istable(L, -1)) {
-        lua_getfield(L, -1, "l");
-        p.left = (uint16_t)lua_tointeger(L, -1);
-        lua_pop(L, 1);
-        lua_getfield(L, -1, "r");
-        p.right = (uint16_t)lua_tointeger(L, -1);
-        lua_pop(L, 1);
-        lua_getfield(L, -1, "t");
-        p.top = (uint16_t)lua_tointeger(L, -1);
-        lua_pop(L, 1);
-        lua_getfield(L, -1, "b");
-        p.bottom = (uint16_t)lua_tointeger(L, -1);
-        lua_pop(L, 1);
+        int t = lua_gettop(L);
+        p.left = opt_u16_field(L, t, "l", 0);
+        p.right = opt_u16_field(L, t, "r", 0);
+        p.top = opt_u16_field(L, t, "t", 0);
+        p.bottom = opt_u16_field(L, t, "b", 0);
     }
     lua_pop(L, 1);
     return p;
+}
+
+static Clay_CornerRadius make_radius(lua_State *L, int idx) {
+    Clay_CornerRadius r = {0, 0, 0, 0};
+    lua_getfield(L, idx, "radius");
+    if (lua_isnumber(L, -1)) {
+        float v = (float)lua_tonumber(L, -1);
+        if (v > 0) {
+            r.topLeft = r.topRight = r.bottomLeft = r.bottomRight = v;
+        }
+    } else if (lua_istable(L, -1)) {
+        int t = lua_gettop(L);
+        r.topLeft = opt_f32_field(L, t, "tl", 0.0f);
+        r.topRight = opt_f32_field(L, t, "tr", 0.0f);
+        r.bottomLeft = opt_f32_field(L, t, "bl", 0.0f);
+        r.bottomRight = opt_f32_field(L, t, "br", 0.0f);
+    }
+    lua_pop(L, 1);
+    return r;
+}
+
+static void parse_border_table(lua_State *L, int border_idx, Clay_BorderElementConfig *out) {
+    if (!lua_istable(L, border_idx)) {
+        return;
+    }
+    out->color = opt_color(L, border_idx, "color", (Clay_Color){42, 46, 53, 255});
+    lua_getfield(L, border_idx, "width");
+    if (lua_isnumber(L, -1)) {
+        uint16_t w = (uint16_t)lua_tointeger(L, -1);
+        out->width.left = out->width.right = out->width.top = out->width.bottom = w;
+    } else if (lua_istable(L, -1)) {
+        int wt = lua_gettop(L);
+        out->width.left = opt_u16_field(L, wt, "l", 0);
+        out->width.right = opt_u16_field(L, wt, "r", 0);
+        out->width.top = opt_u16_field(L, wt, "t", 0);
+        out->width.bottom = opt_u16_field(L, wt, "b", 0);
+    }
+    lua_pop(L, 1);
 }
 
 static bool get_element_id(lua_State *L, int idx, Clay_ElementId *out) {
@@ -128,10 +290,7 @@ static bool get_element_id(lua_State *L, int idx, Clay_ElementId *out) {
     if (lua_type(L, -1) == LUA_TSTRING) {
         size_t len = 0;
         const char *s = lua_tolstring(L, -1, &len);
-        Clay_String cs;
-        cs.isStaticallyAllocated = false;
-        cs.length = (int32_t)len;
-        cs.chars = s;
+        Clay_String cs = arena_clay_lstring(s, len);
         *out = Clay_GetElementId(cs);
         lua_pop(L, 1);
         return true;
@@ -166,6 +325,7 @@ static void apply_box_options(lua_State *L, int idx, Clay_ElementDeclaration *de
         decl->layout.childAlignment.x = CLAY_ALIGN_X_RIGHT;
     }
     lua_pop(L, 1);
+
     lua_getfield(L, idx, "align_y");
     const char *ay = lua_tostring(L, -1);
     if (ay && strcmp(ay, "center") == 0) {
@@ -175,24 +335,74 @@ static void apply_box_options(lua_State *L, int idx, Clay_ElementDeclaration *de
     }
     lua_pop(L, 1);
 
-    lua_getfield(L, idx, "radius");
-    double radius = lua_tonumber(L, -1);
-    if (radius > 0) {
-        decl->cornerRadius.topLeft = decl->cornerRadius.topRight =
-            decl->cornerRadius.bottomLeft = decl->cornerRadius.bottomRight = (float)radius;
+    decl->cornerRadius = make_radius(L, idx);
+
+    lua_getfield(L, idx, "border");
+    parse_border_table(L, lua_gettop(L), &decl->border);
+    lua_pop(L, 1);
+
+    lua_getfield(L, idx, "clip");
+    if (lua_toboolean(L, -1)) {
+        decl->clip.horizontal = true;
+        decl->clip.vertical = true;
     }
     lua_pop(L, 1);
 
-    lua_getfield(L, idx, "border");
-    if (lua_istable(L, -1)) {
-        decl->border.color = opt_color(L, lua_gettop(L), "color", (Clay_Color){80, 80, 90, 255});
-        lua_getfield(L, -1, "width");
-        uint16_t w = (uint16_t)lua_tointeger(L, -1);
+    lua_getfield(L, idx, "floating");
+    bool is_floating = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    if (is_floating) {
+        decl->floating.attachTo = CLAY_ATTACH_TO_ROOT;
+        lua_getfield(L, idx, "attach");
+        const char *att = lua_tostring(L, -1);
+        if (att && strcmp(att, "parent") == 0) {
+            decl->floating.attachTo = CLAY_ATTACH_TO_PARENT;
+        }
         lua_pop(L, 1);
-        decl->border.width.left = decl->border.width.right =
-            decl->border.width.top = decl->border.width.bottom = w;
+
+        lua_getfield(L, idx, "z_index");
+        decl->floating.zIndex = lua_isnumber(L, -1) ? (int16_t)lua_tointeger(L, -1) : 100;
+        lua_pop(L, 1);
+
+        lua_getfield(L, idx, "offset");
+        if (lua_istable(L, -1)) {
+            int ot = lua_gettop(L);
+            decl->floating.offset.x = opt_f32_field(L, ot, "x", 0.0f);
+            decl->floating.offset.y = opt_f32_field(L, ot, "y", 0.0f);
+        }
+        lua_pop(L, 1);
+    }
+
+    HarnessBoxDecor decor;
+    memset(&decor, 0, sizeof(decor));
+    bool has_decor = false;
+
+    lua_getfield(L, idx, "sheen");
+    if (lua_type(L, -1) == LUA_TSTRING) {
+        decor.has_sheen = true;
+        decor.sheen_color = parse_color_string(lua_tostring(L, -1), (Clay_Color){255, 255, 255, 16});
+        has_decor = true;
     }
     lua_pop(L, 1);
+
+    lua_getfield(L, idx, "shadow");
+    if (lua_istable(L, -1)) {
+        int st = lua_gettop(L);
+        decor.has_shadow = true;
+        decor.shadow_color = opt_color(L, st, "color", (Clay_Color){0, 0, 0, 110});
+        decor.shadow_size = opt_f32_field(L, st, "size", 16.0f);
+        decor.shadow_offset_y = opt_f32_field(L, st, "offset_y", 6.0f);
+        has_decor = true;
+    }
+    lua_pop(L, 1);
+
+    if (has_decor) {
+        HarnessBoxDecor *copy = (HarnessBoxDecor *)arena_alloc(sizeof(HarnessBoxDecor), sizeof(void *));
+        if (copy) {
+            *copy = decor;
+            decl->userData = copy;
+        }
+    }
 }
 
 static void call_children(lua_State *L, int index) {
@@ -204,6 +414,86 @@ static void call_children(lua_State *L, int index) {
         report_lua_error(L, "children function");
         lua_pop(L, 1);
     }
+}
+
+static void parse_text_config(lua_State *L, int opts_idx, Clay_TextElementConfig *config) {
+    memset(config, 0, sizeof(*config));
+    config->textColor = (Clay_Color){230, 233, 239, 255};
+    config->fontSize = 15;
+    config->lineHeight = 0;
+    config->letterSpacing = 0;
+    config->wrapMode = CLAY_TEXT_WRAP_WORDS;
+    config->textAlignment = CLAY_TEXT_ALIGN_LEFT;
+
+    uint16_t role = HARNESS_FONT_ROLE_SANS;
+    uint16_t weight = HARNESS_FONT_WEIGHT_NORMAL;
+
+    if (lua_istable(L, opts_idx)) {
+        config->textColor = opt_color(L, opts_idx, "color", config->textColor);
+
+        lua_getfield(L, opts_idx, "size");
+        if (lua_isnumber(L, -1)) {
+            int sz = (int)lua_tointeger(L, -1);
+            config->fontSize = (uint16_t)(sz > 0 ? sz : 15);
+        }
+        lua_pop(L, 1);
+
+        lua_getfield(L, opts_idx, "font");
+        const char *font = lua_tostring(L, -1);
+        if (font) {
+            if (strcmp(font, "mono") == 0) {
+                role = HARNESS_FONT_ROLE_MONO;
+            } else if (strcmp(font, "display") == 0) {
+                role = HARNESS_FONT_ROLE_DISPLAY;
+            }
+        }
+        lua_pop(L, 1);
+
+        lua_getfield(L, opts_idx, "weight");
+        const char *wt = lua_tostring(L, -1);
+        if (wt) {
+            if (strcmp(wt, "bold") == 0) {
+                weight = HARNESS_FONT_WEIGHT_BOLD;
+            } else if (strcmp(wt, "italic") == 0) {
+                weight = HARNESS_FONT_WEIGHT_ITALIC;
+            } else if (strcmp(wt, "bold_italic") == 0) {
+                weight = HARNESS_FONT_WEIGHT_BOLD_ITALIC;
+            }
+        }
+        lua_pop(L, 1);
+
+        lua_getfield(L, opts_idx, "line_height");
+        if (lua_isnumber(L, -1)) {
+            int lh = (int)lua_tointeger(L, -1);
+            config->lineHeight = (uint16_t)(lh > 0 ? lh : 0);
+        }
+        lua_pop(L, 1);
+
+        lua_getfield(L, opts_idx, "letter_spacing");
+        if (lua_isnumber(L, -1)) {
+            int ls = (int)lua_tointeger(L, -1);
+            config->letterSpacing = (uint16_t)(ls > 0 ? ls : 0);
+        }
+        lua_pop(L, 1);
+
+        lua_getfield(L, opts_idx, "wrap");
+        const char *wrap = lua_tostring(L, -1);
+        if (wrap && strcmp(wrap, "none") == 0) {
+            config->wrapMode = CLAY_TEXT_WRAP_NONE;
+        }
+        lua_pop(L, 1);
+
+        lua_getfield(L, opts_idx, "align");
+        const char *align = lua_tostring(L, -1);
+        if (align && strcmp(align, "center") == 0) {
+            config->textAlignment = CLAY_TEXT_ALIGN_CENTER;
+        } else if (align && strcmp(align, "right") == 0) {
+            config->textAlignment = CLAY_TEXT_ALIGN_RIGHT;
+        }
+        lua_pop(L, 1);
+    }
+
+    config->fontId = HARNESS_FONT_ID(role, weight);
 }
 
 /* ---------------------------------------------------------------- ui module */
@@ -233,50 +523,48 @@ static int l_ui_text(lua_State *L) {
     size_t len = 0;
     const char *text = luaL_checklstring(L, 1, &len);
     Clay_TextElementConfig config;
-    memset(&config, 0, sizeof(config));
-    config.textColor = (Clay_Color){230, 230, 235, 255};
-    config.fontId = g_harness_font_sans_id;
-    config.fontSize = 16;
-    config.lineHeight = 0; /* 0 = auto font height in Clay */
-    config.wrapMode = CLAY_TEXT_WRAP_WORDS;
-    config.textAlignment = CLAY_TEXT_ALIGN_LEFT;
+    parse_text_config(L, 2, &config);
 
-    if (lua_istable(L, 2)) {
-        config.textColor = opt_color(L, 2, "color", config.textColor);
-        lua_getfield(L, 2, "size");
-        if (lua_isnumber(L, -1)) {
-            config.fontSize = (uint16_t)lua_tointeger(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, 2, "font");
-        const char *font = lua_tostring(L, -1);
-        if (font && strcmp(font, "mono") == 0) {
-            config.fontId = g_harness_font_mono_id;
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, 2, "wrap");
-        const char *wrap = lua_tostring(L, -1);
-        if (wrap && strcmp(wrap, "none") == 0) {
-            config.wrapMode = CLAY_TEXT_WRAP_NONE;
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, 2, "align");
-        const char *align = lua_tostring(L, -1);
-        if (align && strcmp(align, "center") == 0) {
-            config.textAlignment = CLAY_TEXT_ALIGN_CENTER;
-        } else if (align && strcmp(align, "right") == 0) {
-            config.textAlignment = CLAY_TEXT_ALIGN_RIGHT;
-        }
-        lua_pop(L, 1);
-    }
-
-    Clay_String cs;
-    cs.isStaticallyAllocated = false;
-    cs.length = (int32_t)len;
-    cs.chars = text;
+    Clay_String cs = arena_clay_lstring(text, len);
     Clay__OpenTextElement(cs, config);
     lua_settop(L, top);
     return 0;
+}
+
+static int l_ui_measure_text(lua_State *L) {
+    int top = lua_gettop(L);
+    size_t len = 0;
+    const char *text = luaL_checklstring(L, 1, &len);
+    Clay_TextElementConfig config;
+    parse_text_config(L, 2, &config);
+
+    Clay_StringSlice slice = {(int32_t)len, text, text};
+    Clay_Dimensions dims = harness_ui_measure_text(slice, &config, g_host);
+    lua_settop(L, top);
+    lua_newtable(L);
+    lua_pushnumber(L, (lua_Number)dims.width);
+    lua_setfield(L, -2, "width");
+    lua_pushnumber(L, (lua_Number)dims.height);
+    lua_setfield(L, -2, "height");
+    return 1;
+}
+
+static ScrollState *find_scroll_state(uint32_t id) {
+    int free_idx = -1;
+    for (int i = 0; i < MAX_SCROLL_STATES; i++) {
+        if (g_scrolls[i].used && g_scrolls[i].id == id) {
+            return &g_scrolls[i];
+        }
+        if (!g_scrolls[i].used && free_idx < 0) {
+            free_idx = i;
+        }
+    }
+    int slot = free_idx >= 0 ? free_idx : 0;
+    g_scrolls[slot].id = id;
+    g_scrolls[slot].last_max_y = 0.0f;
+    g_scrolls[slot].sticky = true;
+    g_scrolls[slot].used = true;
+    return &g_scrolls[slot];
 }
 
 static int l_ui_scroll(lua_State *L) {
@@ -288,7 +576,9 @@ static int l_ui_scroll(lua_State *L) {
 
     bool vertical = true, horizontal = false, auto_bottom = false;
     lua_getfield(L, 2, "vertical");
-    vertical = lua_toboolean(L, -1) != 0;
+    if (!lua_isnil(L, -1)) {
+        vertical = lua_toboolean(L, -1) != 0;
+    }
     lua_pop(L, 1);
     lua_getfield(L, 2, "horizontal");
     horizontal = lua_toboolean(L, -1) != 0;
@@ -297,22 +587,95 @@ static int l_ui_scroll(lua_State *L) {
     auto_bottom = lua_toboolean(L, -1) != 0;
     lua_pop(L, 1);
 
-    Clay_ElementId eid = Clay_GetElementId(clay_string(id));
+    Clay_Color thumb_color = (Clay_Color){136, 144, 158, 90};
+    float thumb_w = 4.0f;
+    lua_getfield(L, 2, "scrollbar");
+    if (lua_istable(L, -1)) {
+        int st = lua_gettop(L);
+        thumb_color = opt_color(L, st, "thumb", thumb_color);
+        thumb_w = opt_f32_field(L, st, "width", thumb_w);
+    }
+    lua_pop(L, 1);
+
+    Clay_ElementId eid = Clay_GetElementId(arena_clay_string(id));
     Clay__OpenElementWithId(eid);
+    Clay_ScrollContainerData sdata = Clay_GetScrollContainerData(eid);
+    if (sdata.found && sdata.scrollPosition) {
+        float view_h = sdata.scrollContainerDimensions.height;
+        float content_h = sdata.contentDimensions.height;
+        float max_y = content_h - view_h;
+        if (max_y < 0.0f) {
+            max_y = 0.0f;
+        }
+        if (auto_bottom) {
+            ScrollState *st = find_scroll_state(eid.id);
+            float cur_y = sdata.scrollPosition->y;
+            if (max_y <= 1.0f || cur_y <= -max_y + 12.0f) {
+                st->sticky = true;
+            } else if (fabsf(max_y - st->last_max_y) < 1.0f && cur_y > -max_y + 24.0f) {
+                st->sticky = false;
+            }
+            if (st->sticky) {
+                sdata.scrollPosition->y = max_y > 0.0f ? -max_y : 0.0f;
+            }
+            st->last_max_y = max_y;
+        } else {
+            if (sdata.scrollPosition->y < -max_y) {
+                sdata.scrollPosition->y = -max_y;
+            }
+            if (sdata.scrollPosition->y > 0.0f) {
+                sdata.scrollPosition->y = 0.0f;
+            }
+        }
+    }
     decl.clip.horizontal = horizontal;
     decl.clip.vertical = vertical;
     decl.clip.childOffset = Clay_GetScrollOffset();
     Clay__ConfigureOpenElement(decl);
 
     call_children(L, 3);
-    if (auto_bottom) {
-        Clay_ScrollContainerData data = Clay_GetScrollContainerData(eid);
-        if (data.found && data.scrollPosition) {
-            float max_y = data.contentDimensions.height - data.scrollContainerDimensions.height;
-            /* Clay scroll offsets grow negative when scrolling down. */
-            data.scrollPosition->y = max_y > 0 ? -max_y : 0;
+
+    sdata = Clay_GetScrollContainerData(eid);
+    if (sdata.found && sdata.scrollPosition) {
+        float view_h = sdata.scrollContainerDimensions.height;
+        float content_h = sdata.contentDimensions.height;
+        float max_y = content_h - view_h;
+        if (max_y < 0.0f) {
+            max_y = 0.0f;
+        }
+        if (vertical && max_y > 2.0f && view_h > 8.0f && thumb_w > 0.0f) {
+            float ratio = view_h / content_h;
+            float thumb_h = ratio * view_h;
+            if (thumb_h < 24.0f) {
+                thumb_h = 24.0f;
+            }
+            if (thumb_h > view_h) {
+                thumb_h = view_h;
+            }
+            float frac = (-sdata.scrollPosition->y) / max_y;
+            if (frac < 0.0f) frac = 0.0f;
+            if (frac > 1.0f) frac = 1.0f;
+            float thumb_y = frac * (view_h - thumb_h);
+
+            Clay_ElementDeclaration bar;
+            memset(&bar, 0, sizeof(bar));
+            bar.layout.sizing.width = (Clay_SizingAxis){.size = {.minMax = {thumb_w, thumb_w}}, .type = CLAY__SIZING_TYPE_FIXED};
+            bar.layout.sizing.height = (Clay_SizingAxis){.size = {.minMax = {thumb_h, thumb_h}}, .type = CLAY__SIZING_TYPE_FIXED};
+            bar.backgroundColor = thumb_color;
+            bar.cornerRadius = (Clay_CornerRadius){thumb_w * 0.5f, thumb_w * 0.5f, thumb_w * 0.5f, thumb_w * 0.5f};
+            bar.floating.attachTo = CLAY_ATTACH_TO_PARENT;
+            bar.floating.attachPoints.element = CLAY_ATTACH_POINT_RIGHT_TOP;
+            bar.floating.attachPoints.parent = CLAY_ATTACH_POINT_RIGHT_TOP;
+            bar.floating.offset.x = -3.0f;
+            bar.floating.offset.y = thumb_y;
+            bar.floating.zIndex = 2;
+            bar.floating.pointerCaptureMode = CLAY_POINTER_CAPTURE_MODE_PASSTHROUGH;
+            Clay__OpenElement();
+            Clay__ConfigureOpenElement(bar);
+            Clay__CloseElement();
         }
     }
+
     Clay__CloseElement();
     lua_settop(L, top);
     return 0;
@@ -340,8 +703,7 @@ static int l_ui_input(lua_State *L) {
     int top = lua_gettop(L);
     const char *id = luaL_checkstring(L, 1);
     register_input_target(L, id);
-    bool has_opts = lua_istable(L, 2);
-    if (!has_opts) {
+    if (!lua_istable(L, 2)) {
         lua_newtable(L);
         lua_insert(L, 2);
     }
@@ -351,8 +713,6 @@ static int l_ui_input(lua_State *L) {
     ensure_input_entry(L, id);
     int entry_idx = lua_gettop(L);
 
-    /* opts.value is authoritative: Lua state drives the displayed text;
-       C-side typing updates it via on_change and Lua passes it back next frame. */
     lua_getfield(L, 2, "value");
     if (lua_type(L, -1) != LUA_TSTRING) {
         lua_pop(L, 1);
@@ -366,6 +726,12 @@ static int l_ui_input(lua_State *L) {
     lua_setfield(L, entry_idx, "value");
     size_t value_len = 0;
     const char *value = lua_tolstring(L, -1, &value_len);
+
+    lua_getfield(L, 2, "multiline");
+    bool multiline = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    lua_pushboolean(L, multiline ? 1 : 0);
+    lua_setfield(L, entry_idx, "multiline");
 
     const char *slot_names[] = {"on_change", "on_submit"};
     for (int i = 0; i < 2; i++) {
@@ -382,64 +748,118 @@ static int l_ui_input(lua_State *L) {
     decl.layout.layoutDirection = CLAY_LEFT_TO_RIGHT;
     decl.layout.sizing.height = make_sizing(L, 2, "height");
     if (decl.layout.sizing.height.type == CLAY__SIZING_TYPE_FIT) {
-        decl.layout.sizing.height.size.minMax.min = 30;
-        decl.layout.sizing.height.size.minMax.max = 30;
+        decl.layout.sizing.height.size.minMax.min = 34;
+        decl.layout.sizing.height.size.minMax.max = 34;
         decl.layout.sizing.height.type = CLAY__SIZING_TYPE_FIXED;
     }
     if (decl.backgroundColor.a == 0) {
-        decl.backgroundColor = (Clay_Color){32, 32, 38, 255};
+        decl.backgroundColor = (Clay_Color){17, 19, 22, 255};
     }
-    Clay_Color text_color = opt_color(L, 2, "color", (Clay_Color){235, 235, 240, 255});
-    int font_size = 16;
-    lua_getfield(L, 2, "size");
-    if (lua_isnumber(L, -1)) {
-        font_size = (int)lua_tointeger(L, -1);
-    }
-    lua_pop(L, 1);
-    uint16_t font_id = g_harness_font_sans_id;
-    lua_getfield(L, 2, "font");
-    const char *font_name = lua_tostring(L, -1);
-    if (font_name && strcmp(font_name, "mono") == 0) {
-        font_id = g_harness_font_mono_id;
-    }
-    lua_pop(L, 1);
 
-    Clay_ElementId eid = Clay_GetElementId(clay_string(id));
+    bool is_focused = (g_focused[0] && strcmp(g_focused, id) == 0);
+    if (is_focused) {
+        lua_getfield(L, 2, "focus_border");
+        if (lua_istable(L, -1)) {
+            parse_border_table(L, lua_gettop(L), &decl.border);
+        } else if (decl.border.width.top == 0 && decl.border.width.left == 0) {
+            decl.border.color = (Clay_Color){91, 156, 246, 255};
+            decl.border.width.left = decl.border.width.right =
+                decl.border.width.top = decl.border.width.bottom = 1;
+        }
+        lua_pop(L, 1);
+    }
+
+    Clay_TextElementConfig cfg;
+    parse_text_config(L, 2, &cfg);
+    cfg.wrapMode = multiline ? CLAY_TEXT_WRAP_WORDS : CLAY_TEXT_WRAP_NONE;
+
+    Clay_ElementId eid = Clay_GetElementId(arena_clay_string(id));
     Clay__OpenElementWithId(eid);
     Clay__ConfigureOpenElement(decl);
 
-    const char *shown = value;
-    size_t shown_len = value_len;
-    if (shown_len == 0) {
-        lua_getfield(L, 2, "placeholder");
-        shown = lua_tolstring(L, -1, &shown_len);
-        if (!shown) {
-            shown = "";
-            shown_len = 0;
-        }
-        text_color.a = 160;
-        // Pop after the text element is declared (pointer must stay alive).
+    bool show_caret = false;
+    if (is_focused) {
+        uint64_t now = (g_vt && g_vt->now_ms && g_host) ? g_vt->now_ms(g_host) : SDL_GetTicks();
+        show_caret = ((now / 530) % 2) == 0;
     }
-    Clay_TextElementConfig cfg;
-    memset(&cfg, 0, sizeof(cfg));
-    cfg.textColor = text_color;
-    cfg.fontId = font_id;
-    cfg.fontSize = (uint16_t)font_size;
-    cfg.wrapMode = CLAY_TEXT_WRAP_NONE;
+
+    Clay_TextElementConfig draw_cfg = cfg;
     Clay_String cs;
-    cs.isStaticallyAllocated = false;
-    cs.length = (int32_t)shown_len;
-    cs.chars = shown;
-    Clay__OpenTextElement(cs, cfg);
     if (value_len == 0) {
-        lua_pop(L, 1); /* pop placeholder string/nil pushed above */
+        size_t plen = 0;
+        lua_getfield(L, 2, "placeholder");
+        const char *ph = lua_tolstring(L, -1, &plen);
+        cs = arena_clay_lstring(ph, plen);
+        lua_pop(L, 1);
+        draw_cfg.textColor = opt_color(L, 2, "placeholder_color",
+                                       (Clay_Color){cfg.textColor.r, cfg.textColor.g, cfg.textColor.b, 130});
+    } else {
+        cs = arena_clay_lstring(value, value_len);
+    }
+    Clay__OpenTextElement(cs, draw_cfg);
+
+    if (is_focused && show_caret) {
+        size_t last_off = 0;
+        int nl_count = 0;
+        for (size_t i = 0; i < value_len; i++) {
+            if (value[i] == '\n') {
+                nl_count++;
+                last_off = i + 1;
+            }
+        }
+        Clay_TextElementConfig mcfg = cfg;
+        mcfg.wrapMode = CLAY_TEXT_WRAP_NONE;
+        const char *last_ptr = (value_len > last_off) ? (value + last_off) : " ";
+        int32_t last_len = (value_len > last_off) ? (int32_t)(value_len - last_off) : 1;
+        Clay_Dimensions line_dims = harness_ui_measure_text(
+            (Clay_StringSlice){last_len, last_ptr, last_ptr}, &mcfg, g_host);
+        float text_w = (value_len > last_off) ? line_dims.width : 0.0f;
+        float line_h = line_dims.height > 4.0f ? line_dims.height : ((float)cfg.fontSize + 4.0f);
+        float caret_h = line_h - 2.0f;
+        if (caret_h < (float)cfg.fontSize) {
+            caret_h = (float)cfg.fontSize;
+        }
+        Clay_ElementData edata = Clay_GetElementData(eid);
+        if (edata.found) {
+            float max_w = edata.boundingBox.width - (float)decl.layout.padding.left -
+                          (float)decl.layout.padding.right - 2.0f;
+            if (max_w > 0.0f && text_w > max_w) {
+                text_w = max_w;
+            }
+        }
+        Clay_Color caret_col = (decl.border.color.a > 0.0f) ? decl.border.color : cfg.textColor;
+        caret_col = opt_color(L, 2, "caret_color", caret_col);
+
+        Clay_ElementDeclaration caret;
+        memset(&caret, 0, sizeof(caret));
+        caret.layout.sizing.width = (Clay_SizingAxis){.size = {.minMax = {2.0f, 2.0f}}, .type = CLAY__SIZING_TYPE_FIXED};
+        caret.layout.sizing.height = (Clay_SizingAxis){.size = {.minMax = {caret_h, caret_h}}, .type = CLAY__SIZING_TYPE_FIXED};
+        caret.backgroundColor = caret_col;
+        caret.cornerRadius = (Clay_CornerRadius){1.0f, 1.0f, 1.0f, 1.0f};
+        caret.floating.attachTo = CLAY_ATTACH_TO_PARENT;
+        if (decl.layout.childAlignment.y == CLAY_ALIGN_Y_CENTER && nl_count == 0) {
+            caret.floating.attachPoints.element = CLAY_ATTACH_POINT_LEFT_CENTER;
+            caret.floating.attachPoints.parent = CLAY_ATTACH_POINT_LEFT_CENTER;
+            caret.floating.offset.x = (float)decl.layout.padding.left + text_w + 1.0f;
+            caret.floating.offset.y = 0.0f;
+        } else {
+            caret.floating.attachPoints.element = CLAY_ATTACH_POINT_LEFT_TOP;
+            caret.floating.attachPoints.parent = CLAY_ATTACH_POINT_LEFT_TOP;
+            caret.floating.offset.x = (float)decl.layout.padding.left + text_w + 1.0f;
+            caret.floating.offset.y = (float)decl.layout.padding.top + (float)nl_count * line_h + 1.0f;
+        }
+        caret.floating.zIndex = 2;
+        caret.floating.pointerCaptureMode = CLAY_POINTER_CAPTURE_MODE_PASSTHROUGH;
+        Clay__OpenElement();
+        Clay__ConfigureOpenElement(caret);
+        Clay__CloseElement();
     }
     Clay__CloseElement();
 
-    (void)inputs_idx;
     (void)entry_idx;
+    (void)inputs_idx;
     lua_pushlstring(L, value, value_len);
-    lua_settop(L, top + 1); /* keep only the return value */
+    lua_settop(L, top + 1);
     return 1;
 }
 
@@ -460,6 +880,10 @@ static int l_ui_is_hovered(lua_State *L) {
 }
 
 static int l_ui_focus(lua_State *L) {
+    if (lua_isnil(L, 1)) {
+        g_focused[0] = '\0';
+        return 0;
+    }
     const char *id = luaL_checkstring(L, 1);
     snprintf(g_focused, sizeof(g_focused), "%s", id);
     return 0;
@@ -486,11 +910,7 @@ static int l_ui_get_clipboard(lua_State *L) {
     const char *text = (g_vt && g_vt->get_clipboard && g_host)
                            ? g_vt->get_clipboard(g_host)
                            : NULL;
-    if (text) {
-        lua_pushstring(L, text);
-    } else {
-        lua_pushliteral(L, "");
-    }
+    lua_pushstring(L, text ? text : "");
     return 1;
 }
 
@@ -653,7 +1073,7 @@ static int l_ipc_is_connected(lua_State *L) {
 
 static bool try_load_theme(lua_State *L, const char *path) {
     if (luaL_loadfile(L, path) != LUA_OK) {
-        return false; /* error object left on stack; caller resets top */
+        return false;
     }
     if (lua_pcall(L, 0, 1, 0) != LUA_OK) {
         return false;
@@ -679,12 +1099,13 @@ static int l_theme_load(lua_State *L) {
         }
         lua_settop(L, top);
     } else {
-        const char *bases[] = {"themes", "ui/lua/themes"};
+        const char *lua_root = (g_vt && g_vt->lua_dir && g_host) ? g_vt->lua_dir(g_host) : "ui/lua";
+        const char *home = (g_vt && g_vt->home_dir && g_host) ? g_vt->home_dir(g_host) : "";
         for (int i = 0; i < 2; i++) {
-            if (g_host) {
-                snprintf(path, sizeof(path), "%s/%s/%s.lua", g_host->home_dir, bases[i], name);
+            if (i == 0 && *home) {
+                snprintf(path, sizeof(path), "%s/.harness/themes/%s.lua", home, name);
             } else {
-                snprintf(path, sizeof(path), "%s/%s.lua", bases[i], name);
+                snprintf(path, sizeof(path), "%s/themes/%s.lua", lua_root, name);
             }
             int top = lua_gettop(L);
             if (try_load_theme(L, path)) {
@@ -751,6 +1172,123 @@ static int l_host_home_dir(lua_State *L) {
     return 1;
 }
 
+static int l_host_lua_dir(lua_State *L) {
+    const char *dir = (g_vt && g_vt->lua_dir && g_host)
+                          ? g_vt->lua_dir(g_host)
+                          : (g_host && g_host->lua_dir[0] ? g_host->lua_dir : "ui/lua");
+    lua_pushstring(L, dir);
+    return 1;
+}
+
+static int cmp_str(const void *a, const void *b) {
+    const char *const *sa = (const char *const *)a;
+    const char *const *sb = (const char *const *)b;
+    return strcmp(*sa, *sb);
+}
+
+static int l_host_list_dir(lua_State *L) {
+    const char *path = luaL_checkstring(L, 1);
+    lua_newtable(L);
+    char *names[256];
+    int count = 0;
+
+#ifdef _WIN32
+    char pattern[1100];
+    snprintf(pattern, sizeof(pattern), "%s\\*", path);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (fd.cFileName[0] == '.') continue;
+            if (count < 256) {
+                size_t n = strlen(fd.cFileName) + 1;
+                names[count] = (char *)malloc(n);
+                if (names[count]) {
+                    memcpy(names[count], fd.cFileName, n);
+                    count++;
+                }
+            }
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+#else
+    DIR *d = opendir(path);
+    if (d) {
+        struct dirent *ent;
+        while ((ent = readdir(d)) != NULL) {
+            if (ent->d_name[0] == '.') {
+                continue;
+            }
+            if (count < 256) {
+                size_t n = strlen(ent->d_name) + 1;
+                names[count] = (char *)malloc(n);
+                if (names[count]) {
+                    memcpy(names[count], ent->d_name, n);
+                    count++;
+                }
+            }
+        }
+        closedir(d);
+    }
+#endif
+    if (count > 1) {
+        qsort(names, (size_t)count, sizeof(names[0]), cmp_str);
+    }
+    for (int i = 0; i < count; i++) {
+        lua_pushstring(L, names[i]);
+        lua_rawseti(L, -2, i + 1);
+        free(names[i]);
+    }
+    return 1;
+}
+
+static const char *opt_tbl_str(lua_State *L, int idx, const char *key) {
+    lua_getfield(L, idx, key);
+    const char *s = lua_tostring(L, -1);
+    lua_pop(L, 1);
+    return s;
+}
+
+static int l_host_set_fonts(lua_State *L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    if (!g_vt || !g_vt->set_fonts || !g_host) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    HarnessFontSpec spec;
+    memset(&spec, 0, sizeof(spec));
+    spec.sans = opt_tbl_str(L, 1, "sans");
+    spec.sans_bold = opt_tbl_str(L, 1, "sans_bold");
+    spec.sans_italic = opt_tbl_str(L, 1, "sans_italic");
+    spec.mono = opt_tbl_str(L, 1, "mono");
+    spec.mono_bold = opt_tbl_str(L, 1, "mono_bold");
+    spec.display = opt_tbl_str(L, 1, "display");
+    spec.display_bold = opt_tbl_str(L, 1, "display_bold");
+    bool ok = g_vt->set_fonts(g_host, &spec);
+    lua_pushboolean(L, ok ? 1 : 0);
+    return 1;
+}
+
+static int l_host_now_ms(lua_State *L) {
+    uint64_t ms = (g_vt && g_vt->now_ms && g_host) ? g_vt->now_ms(g_host) : SDL_GetTicks();
+    lua_pushnumber(L, (lua_Number)ms);
+    return 1;
+}
+
+static int l_host_display_scale(lua_State *L) {
+    float sc = (g_vt && g_vt->display_scale && g_host) ? g_vt->display_scale(g_host) : 1.0f;
+    lua_pushnumber(L, (lua_Number)sc);
+    return 1;
+}
+
+static int l_host_set_window_title(lua_State *L) {
+    const char *title = luaL_checkstring(L, 1);
+    if (g_vt && g_vt->set_window_title && g_host) {
+        g_vt->set_window_title(g_host, title);
+    }
+    return 0;
+}
+
 static int l_host_reload_lua(lua_State *L) {
     (void)L;
     if (g_vt && g_vt->request_reload && g_host) {
@@ -792,6 +1330,7 @@ int harness_lua_register(lua_State *L, HarnessUIHost *host, const HarnessHostVTa
     add_fn(L, "focused_id", l_ui_focused_id);
     add_fn(L, "set_clipboard", l_ui_set_clipboard);
     add_fn(L, "get_clipboard", l_ui_get_clipboard);
+    add_fn(L, "measure_text", l_ui_measure_text);
     lua_setglobal(L, "ui");
 
     lua_newtable(L);
@@ -811,6 +1350,12 @@ int harness_lua_register(lua_State *L, HarnessUIHost *host, const HarnessHostVTa
     add_fn(L, "log", l_host_log);
     add_fn(L, "platform", l_host_platform);
     add_fn(L, "home_dir", l_host_home_dir);
+    add_fn(L, "lua_dir", l_host_lua_dir);
+    add_fn(L, "list_dir", l_host_list_dir);
+    add_fn(L, "set_fonts", l_host_set_fonts);
+    add_fn(L, "now_ms", l_host_now_ms);
+    add_fn(L, "display_scale", l_host_display_scale);
+    add_fn(L, "set_window_title", l_host_set_window_title);
     add_fn(L, "reload_lua", l_host_reload_lua);
     add_fn(L, "quit", l_host_quit);
     lua_setglobal(L, "host");
@@ -846,9 +1391,9 @@ static bool call_harness(lua_State *L, const char *name, int nargs) {
         lua_settop(L, top);
         return false;
     }
-    lua_remove(L, -2); /* drop the harness table, keep the function */
+    lua_remove(L, -2);
     if (nargs > 0) {
-        lua_insert(L, arg_base); /* move function below its arguments */
+        lua_insert(L, arg_base);
     }
     if (lua_pcall(L, nargs, 0, 0) != 0) {
         report_lua_error(L, name);
@@ -861,7 +1406,6 @@ static bool call_harness(lua_State *L, const char *name, int nargs) {
 
 bool harness_lua_call_init(lua_State *L) { return call_harness(L, "on_init", 0); }
 
-/* Click/input targets are per-frame: a closed modal must not keep its buttons. */
 static void reset_frame_targets(lua_State *L) {
     lua_newtable(L);
     int clicks = luaL_ref(L, LUA_REGISTRYINDEX);
@@ -878,6 +1422,7 @@ static void reset_frame_targets(lua_State *L) {
 }
 
 bool harness_lua_call_frame(lua_State *L, double dt_ms, int win_w, int win_h) {
+    arena_reset();
     if (L) {
         reset_frame_targets(L);
     }
@@ -920,9 +1465,17 @@ static void input_update(lua_State *L, int mode, const char *text) {
         cur = "";
         len = 0;
     }
+    lua_getfield(L, entry_idx, "multiline");
+    bool multiline = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+
+    if (mode == 3 && !multiline) {
+        mode = 2; /* single-line input submits even with Shift */
+    }
+
     luaL_Buffer b;
     luaL_buffinit(L, &b);
-    if (mode == 0) { /* append text */
+    if (mode == 0 && text) { /* append text */
         luaL_addlstring(&b, cur, len);
         luaL_addstring(&b, text);
     } else if (mode == 1) { /* backspace one UTF-8 codepoint */
@@ -933,34 +1486,35 @@ static void input_update(lua_State *L, int mode, const char *text) {
             len--;
         }
         luaL_addlstring(&b, cur, len);
-    } else { /* unchanged */
+    } else if (mode == 3) { /* newline in multiline input */
+        luaL_addlstring(&b, cur, len);
+        luaL_addchar(&b, '\n');
+    } else { /* unchanged (submit) */
         luaL_addlstring(&b, cur, len);
     }
     luaL_pushresult(&b);
     lua_pushvalue(L, -1);
     lua_setfield(L, entry_idx, "value");
-    size_t new_len = 0;
-    const char *new_value = lua_tolstring(L, -1, &new_len);
-    (void)new_len;
+    const char *new_value = lua_tostring(L, -1);
     if (mode == 2) {
-        input_call(L, entry_idx, "on_submit", new_value);
+        input_call(L, entry_idx, "on_submit", new_value ? new_value : "");
     } else {
-        input_call(L, entry_idx, "on_change", new_value);
+        input_call(L, entry_idx, "on_change", new_value ? new_value : "");
     }
-    (void)inputs_idx;
     lua_settop(L, top);
 }
 
 static void dispatch_clicks(lua_State *L) {
     int top = lua_gettop(L);
+    bool hit_input = false;
 
-    /* Input boxes are focus targets even though they have no on_click fn. */
     lua_rawgeti(L, LUA_REGISTRYINDEX, g_input_ref);
     lua_pushnil(L);
     while (lua_next(L, -2) != 0) {
         const char *id = lua_tostring(L, -2);
         if (id && Clay_PointerOver(Clay_GetElementId(clay_string(id)))) {
             snprintf(g_focused, sizeof(g_focused), "%s", id);
+            hit_input = true;
         }
         lua_pop(L, 1);
     }
@@ -973,7 +1527,9 @@ static void dispatch_clicks(lua_State *L) {
         if (id && lua_isfunction(L, -1)) {
             Clay_ElementId eid = Clay_GetElementId(clay_string(id));
             if (Clay_PointerOver(eid)) {
-                snprintf(g_focused, sizeof(g_focused), "%s", id);
+                if (!hit_input) {
+                    snprintf(g_focused, sizeof(g_focused), "%s", id);
+                }
                 lua_pushvalue(L, -1);
                 if (lua_pcall(L, 0, 0, 0) != 0) {
                     report_lua_error(L, "on_click");
@@ -991,13 +1547,25 @@ bool harness_lua_call_event(lua_State *L, const char *event_type, const char *ke
     if (!L || !event_type) {
         return false;
     }
+    bool shift = (mods & (SDL_KMOD_LSHIFT | SDL_KMOD_RSHIFT)) != 0;
+    bool ctrl_or_gui = (mods & (SDL_KMOD_LCTRL | SDL_KMOD_RCTRL | SDL_KMOD_LGUI | SDL_KMOD_RGUI)) != 0;
+
     if (strcmp(event_type, "text") == 0 && text_utf8) {
         input_update(L, 0, text_utf8);
     } else if (strcmp(event_type, "key") == 0 && key_or_btn) {
         if (strcmp(key_or_btn, "Backspace") == 0) {
             input_update(L, 1, NULL);
-        } else if (strcmp(key_or_btn, "Return") == 0 || strcmp(key_or_btn, "Enter") == 0) {
-            input_update(L, 2, NULL);
+        } else if (strcmp(key_or_btn, "Return") == 0 ||
+                   strcmp(key_or_btn, "Enter") == 0 ||
+                   strcmp(key_or_btn, "Keypad Enter") == 0) {
+            input_update(L, shift ? 3 : 2, NULL);
+        } else if (ctrl_or_gui && (strcmp(key_or_btn, "V") == 0 || strcmp(key_or_btn, "v") == 0)) {
+            const char *clip = (g_vt && g_vt->get_clipboard && g_host)
+                                   ? g_vt->get_clipboard(g_host)
+                                   : NULL;
+            if (clip && *clip) {
+                input_update(L, 0, clip);
+            }
         }
     } else if (strcmp(event_type, "mouse") == 0 && key_or_btn && strcmp(key_or_btn, "left") == 0) {
         dispatch_clicks(L);
@@ -1080,9 +1648,6 @@ bool harness_lua_call_ipc_line(lua_State *L, const char *json_line, size_t len) 
     }
     lua_pushlstring(L, json_line, len);
     bool ok = call_harness(L, "on_ipc_message", 1);
-    if (!ok) {
-        /* harness.on_ipc_message missing is not fatal; still route ipc.on handlers. */
-    }
     char method[128];
     if (extract_method(json_line, len, method, sizeof(method))) {
         call_ipc_handlers(L, method, json_line, len);

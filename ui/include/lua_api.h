@@ -14,9 +14,9 @@ extern "C" {
 #include <lualib.h>
 
 /*
- * C-to-Lua API Contract (V1.0)
- * ----------------------------
- * Owned by Antigravity. Implemented by OpenCode (ui/src/), consumed by Kilo Code (ui/lua/).
+ * C-to-Lua API Contract (V1.0 — Extended Wave 3 Customization Surface)
+ * -------------------------------------------------------------------
+ * Owned by Antigravity. Implemented by ui/src/, consumed by ui/lua/.
  *
  * Lifecycle functions expected on global table `harness` (defined by ui/lua/init.lua):
  *   harness.on_init()                         -- called once after Lua VM & IPC init
@@ -30,29 +30,44 @@ extern "C" {
  *   ui.box(opts, children_fn)
  *     opts: { id?: string, dir?: "row"|"col", width?: "fit"|"grow"|number,
  *             height?: "fit"|"grow"|number, padding?: number|{l,r,t,b},
- *             gap?: number, bg?: "#RRGGBBAA", border?: {color="#RRGGBBAA", width=number},
- *             radius?: number, align_x?: "left"|"center"|"right", align_y?: "top"|"center"|"bottom" }
+ *             gap?: number, bg?: "#RRGGBBAA",
+ *             border?: {color="#RRGGBBAA", width=number|{l,r,t,b}},
+ *             radius?: number|{tl,tr,bl,br},
+ *             sheen?: "#RRGGBBAA",
+ *             shadow?: {color="#RRGGBBAA", size=number, offset_y=number},
+ *             align_x?: "left"|"center"|"right", align_y?: "top"|"center"|"bottom",
+ *             floating?: bool, z_index?: number, offset?: {x,y}, clip?: bool }
  *
  *   ui.text(str, opts)
- *     opts: { color?: "#RRGGBBAA", size?: number, font?: "sans"|"mono",
+ *     opts: { color?: "#RRGGBBAA", size?: number,
+ *             font?: "sans"|"mono"|"display",
+ *             weight?: "normal"|"bold"|"italic"|"bold_italic",
+ *             line_height?: number, letter_spacing?: number,
  *             wrap?: "words"|"none", align?: "left"|"center"|"right" }
  *
  *   ui.scroll(id, opts, children_fn)
  *     opts: { width?: ..., height?: ..., vertical?: bool, horizontal?: bool,
- *             auto_bottom?: bool, padding?: ..., gap?: number, bg?: "#RRGGBBAA" }
+ *             auto_bottom?: bool, padding?: ..., gap?: number, bg?: "#RRGGBBAA",
+ *             border?: ..., radius?: ...,
+ *             scrollbar?: {track="#RRGGBBAA", thumb="#RRGGBBAA", width=number} }
  *
  *   ui.input(id, opts) -> current_text (string)
- *     opts: { value?: string, placeholder?: string, multiline?: bool,
- *             width?: ..., height?: ..., bg?: "#RRGGBBAA", color?: "#RRGGBBAA",
- *             size?: number, font?: "sans"|"mono",
+ *     opts: { value?: string, placeholder?: string, placeholder_color?: "#RRGGBBAA",
+ *             cursor_color?: "#RRGGBBAA", multiline?: bool,
+ *             width?: ..., height?: ..., padding?: ..., gap?: number,
+ *             bg?: "#RRGGBBAA", color?: "#RRGGBBAA",
+ *             border?: ..., focus_border?: {color="#RRGGBBAA", width=number|{l,r,t,b}},
+ *             radius?: ..., size?: number, font?: "sans"|"mono"|"display",
+ *             weight?: "normal"|"bold"|"italic"|"bold_italic",
  *             on_change?: function(text), on_submit?: function(text) }
  *
  *   ui.on_click(id, fn)     -- registers click callback for Clay element `id` in current frame
  *   ui.is_hovered(id)       -- returns bool for element `id`
- *   ui.focus(id)            -- moves keyboard/input focus to element `id`
+ *   ui.focus(id)            -- moves keyboard/input focus to element `id` (nil clears focus)
  *   ui.focused_id()         -- returns currently focused element id or nil
  *   ui.set_clipboard(str)   -- sets OS clipboard via SDL_SetClipboardText
  *   ui.get_clipboard()      -- gets OS clipboard string via SDL_GetClipboardText
+ *   ui.measure_text(str, opts) -> { width=number, height=number }
  *
  *   ipc.send(method, params_tbl) -> uint64_id (or nil, err)
  *     Serializes {"jsonrpc":"2.0","id":<n>,"method":method,"params":params_tbl}\n
@@ -67,14 +82,44 @@ extern "C" {
  *   theme.set_density(preset) -- "compact" | "comfortable" | "zen"
  *   theme.density() -> string
  *
- *   host.log(level, msg)     -- level: "debug"|"info"|"warn"|"error"
- *   host.platform()          -- "linux" | "macos" | "windows"
- *   host.home_dir()          -- resolved user home directory
- *   host.reload_lua()        -- triggers manual hot-reload of ui/lua/ & ~/.harness/themes/
- *   host.quit()              -- requests clean UI shutdown (daemon stays running)
+ *   host.log(level, msg)        -- level: "debug"|"info"|"warn"|"error"
+ *   host.platform()             -- "linux" | "macos" | "windows"
+ *   host.home_dir()             -- resolved user home directory
+ *   host.lua_dir()              -- resolved root directory containing init.lua
+ *   host.list_dir(path)         -- returns sorted array of entry names in `path`
+ *   host.set_fonts(spec_tbl)    -- updates sans/mono/display font paths (with fallback)
+ *   host.now_ms()               -- monotonic millisecond clock
+ *   host.display_scale()        -- current window display scale factor
+ *   host.set_window_title(str)  -- sets OS window title
+ *   host.reload_lua()           -- triggers manual hot-reload of Lua UI & ~/.harness/
+ *   host.quit()                 -- requests clean UI shutdown (daemon stays running)
  */
 
 #define HARNESS_IPC_MAX_LINE (1024 * 1024)
+
+/* Font role & weight encoding packed into Clay_TextElementConfig.fontId */
+#define HARNESS_FONT_ROLE_SANS    0
+#define HARNESS_FONT_ROLE_MONO    1
+#define HARNESS_FONT_ROLE_DISPLAY 2
+
+#define HARNESS_FONT_WEIGHT_NORMAL      0
+#define HARNESS_FONT_WEIGHT_BOLD        1
+#define HARNESS_FONT_WEIGHT_ITALIC      2
+#define HARNESS_FONT_WEIGHT_BOLD_ITALIC 3
+
+#define HARNESS_FONT_ID(role, weight) ((uint16_t)((((role) & 3) << 2) | ((weight) & 3)))
+#define HARNESS_FONT_ROLE_OF(id)      (((id) >> 2) & 3)
+#define HARNESS_FONT_WEIGHT_OF(id)    ((id) & 3)
+
+typedef struct HarnessFontSpec {
+    const char *sans;
+    const char *sans_bold;
+    const char *sans_italic;
+    const char *mono;
+    const char *mono_bold;
+    const char *display;
+    const char *display_bold;
+} HarnessFontSpec;
 
 typedef struct HarnessUIHost HarnessUIHost;
 
@@ -88,6 +133,11 @@ typedef struct HarnessHostVTable {
     void (*request_quit)(HarnessUIHost *host);
     const char *(*home_dir)(HarnessUIHost *host);
     void (*log_msg)(HarnessUIHost *host, const char *level, const char *msg);
+    const char *(*lua_dir)(HarnessUIHost *host);
+    bool (*set_fonts)(HarnessUIHost *host, const HarnessFontSpec *spec);
+    uint64_t (*now_ms)(HarnessUIHost *host);
+    float (*display_scale)(HarnessUIHost *host);
+    void (*set_window_title)(HarnessUIHost *host, const char *title);
 } HarnessHostVTable;
 
 /* Registers `ui`, `ipc`, `theme`, and `host` modules into the Lua state. */

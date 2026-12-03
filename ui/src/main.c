@@ -30,9 +30,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-uint16_t g_harness_font_sans_id = 0;
-uint16_t g_harness_font_mono_id = 1;
-
 static HarnessUIHost g_host;
 static Clay_Arena g_clay_arena;
 static void *g_clay_memory = NULL;
@@ -89,6 +86,29 @@ static void v_log_msg(HarnessUIHost *host, const char *level, const char *msg) {
     }
 }
 
+static const char *v_lua_dir(HarnessUIHost *host) {
+    return (host && host->lua_dir[0]) ? host->lua_dir : "ui/lua";
+}
+
+static bool v_set_fonts(HarnessUIHost *host, const HarnessFontSpec *spec) {
+    return harness_ui_apply_font_spec(host, spec);
+}
+
+static uint64_t v_now_ms(HarnessUIHost *host) {
+    (void)host;
+    return SDL_GetTicks();
+}
+
+static float v_display_scale(HarnessUIHost *host) {
+    return (host && host->display_scale > 0.0f) ? host->display_scale : 1.0f;
+}
+
+static void v_set_window_title(HarnessUIHost *host, const char *title) {
+    if (host && host->window && title) {
+        SDL_SetWindowTitle(host->window, title);
+    }
+}
+
 const HarnessHostVTable g_harness_vtable = {
     v_ipc_send_line,
     v_ipc_is_connected,
@@ -98,6 +118,11 @@ const HarnessHostVTable g_harness_vtable = {
     v_request_quit,
     v_home_dir,
     v_log_msg,
+    v_lua_dir,
+    v_set_fonts,
+    v_now_ms,
+    v_display_scale,
+    v_set_window_title,
 };
 
 void harness_host_log(const char *level, const char *msg) {
@@ -106,7 +131,7 @@ void harness_host_log(const char *level, const char *msg) {
 
 /* ------------------------------------------------------------- platform */
 
-/* host.home_dir() must be the resolved user home, not the runtime dir. */
+/* host.home_dir() must be the resolved user home, not ~/.harness. */
 static void locate_home(char *out, size_t cap) {
     const char *base = NULL;
 #ifdef _WIN32
@@ -138,22 +163,60 @@ static void locate_platform(char *out, size_t cap) {
 #endif
 }
 
-static TTF_Font *open_font(const char *env_name, const char *const *candidates, float size) {
-    const char *override_font = SDL_getenv(env_name);
-    TTF_Font *font = NULL;
-    if (override_font) {
-        font = TTF_OpenFont(override_font, size);
-        if (font) {
-            return font;
+static bool has_init_lua(const char *dir) {
+    if (!dir || !*dir) {
+        return false;
+    }
+    char path[1200];
+    snprintf(path, sizeof(path), "%s/init.lua", dir);
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        fclose(f);
+        return true;
+    }
+    return false;
+}
+
+static void resolve_lua_dir(char *out, size_t cap) {
+    const char *env = SDL_getenv("HARNESS_LUA_DIR");
+    if (env && has_init_lua(env)) {
+        snprintf(out, cap, "%s", env);
+        return;
+    }
+    if (has_init_lua("ui/lua")) {
+        snprintf(out, cap, "ui/lua");
+        return;
+    }
+    const char *base = SDL_GetBasePath();
+    if (base && *base) {
+        char candidate[1024];
+        int n = snprintf(candidate, sizeof(candidate), "%s../share/harness/lua", base);
+        if (n > 0 && (size_t)n < sizeof(candidate) && has_init_lua(candidate)) {
+            snprintf(out, cap, "%s", candidate);
+            return;
+        }
+        n = snprintf(candidate, sizeof(candidate), "%sshare/harness/lua", base);
+        if (n > 0 && (size_t)n < sizeof(candidate) && has_init_lua(candidate)) {
+            snprintf(out, cap, "%s", candidate);
+            return;
         }
     }
-    for (int i = 0; candidates[i]; i++) {
-        font = TTF_OpenFont(candidates[i], size);
-        if (font) {
-            return font;
-        }
+    if (has_init_lua("/usr/local/share/harness/lua")) {
+        snprintf(out, cap, "/usr/local/share/harness/lua");
+        return;
     }
-    return NULL;
+    snprintf(out, cap, "ui/lua");
+}
+
+static void update_window_scale(HarnessUIHost *host) {
+    if (!host || !host->window || !host->renderer) {
+        return;
+    }
+    float ds = SDL_GetWindowDisplayScale(host->window);
+    float pd = SDL_GetWindowPixelDensity(host->window);
+    host->display_scale = ds > 0.0f ? ds : 1.0f;
+    host->pixel_density = pd > 0.0f ? pd : 1.0f;
+    SDL_SetRenderScale(host->renderer, host->pixel_density, host->pixel_density);
 }
 
 static void clay_error_handler(Clay_ErrorData error) {
@@ -164,16 +227,18 @@ static void clay_error_handler(Clay_ErrorData error) {
 
 /* ------------------------------------------------------------- lua init */
 
-static bool load_lua_entry(lua_State *L, const char *path) {
+static bool load_lua_entry(lua_State *L, const char *dir) {
+    char path[1200];
+    snprintf(path, sizeof(path), "%s/init.lua", dir);
     if (luaL_loadfile(L, path) != LUA_OK) {
-        char buf[1024];
+        char buf[1536];
         snprintf(buf, sizeof(buf), "lua load %s: %s", path, lua_tostring(L, -1));
         harness_host_log("warn", buf);
         lua_pop(L, 1);
         return false;
     }
     if (lua_pcall(L, 0, 0, 0) != LUA_OK) {
-        char buf[1024];
+        char buf[1536];
         snprintf(buf, sizeof(buf), "lua init %s: %s", path, lua_tostring(L, -1));
         harness_host_log("error", buf);
         lua_pop(L, 1);
@@ -182,7 +247,7 @@ static bool load_lua_entry(lua_State *L, const char *path) {
     return true;
 }
 
-static void setup_lua_path(lua_State *L) {
+static void setup_lua_path(lua_State *L, const char *dir) {
     lua_getglobal(L, "package");
     if (!lua_istable(L, -1)) {
         lua_pop(L, 1);
@@ -190,7 +255,7 @@ static void setup_lua_path(lua_State *L) {
     }
     lua_getfield(L, -1, "path");
     const char *old = lua_tostring(L, -1);
-    lua_pushfstring(L, "ui/lua/?.lua;ui/lua/?/init.lua;%s", old ? old : "");
+    lua_pushfstring(L, "%s/?.lua;%s/?/init.lua;%s", dir, dir, old ? old : "");
     lua_setfield(L, -3, "path");
     lua_pop(L, 2);
 }
@@ -199,11 +264,16 @@ static bool reloadable_module(const char *name) {
     if (!name || strcmp(name, "state") == 0) {
         return false; /* keep _G.__HARNESS_STATE alive across reloads */
     }
-    if (strncmp(name, "blocks.", 7) == 0 || strncmp(name, "themes.", 7) == 0) {
-        return true;
+    static const char *const prefixes[] = {
+        "blocks.", "themes.", "shapes.", "fonts.", "icons.", "motion.", NULL,
+    };
+    for (int i = 0; prefixes[i]; i++) {
+        if (strncmp(name, prefixes[i], strlen(prefixes[i])) == 0) {
+            return true;
+        }
     }
     static const char *const exact[] = {
-        "init", "theme", "presets", "ipc", "layout", "palette", "ansi", NULL,
+        "init", "style", "theme", "presets", "ipc", "layout", "palette", "ansi", NULL,
     };
     for (int i = 0; exact[i]; i++) {
         if (strcmp(name, exact[i]) == 0) {
@@ -229,13 +299,13 @@ static void clear_reloadable_modules(lua_State *L) {
     while (lua_next(L, loaded_idx) != 0) {
         const char *name = lua_tostring(L, -2);
         if (reloadable_module(name)) {
-            lua_pushvalue(L, -2); /* key */
+            lua_pushvalue(L, -2);
             lua_pushnil(L);
             lua_rawset(L, loaded_idx);
         }
-        lua_pop(L, 1); /* value; key stays for next iteration */
+        lua_pop(L, 1);
     }
-    lua_pop(L, 2); /* loaded, package */
+    lua_pop(L, 2);
 }
 
 static void reload_lua(HarnessUIHost *host) {
@@ -244,7 +314,7 @@ static void reload_lua(HarnessUIHost *host) {
         return;
     }
     clear_reloadable_modules(L);
-    load_lua_entry(L, "ui/lua/init.lua");
+    load_lua_entry(L, host->lua_dir);
     harness_lua_call_reload(L);
 }
 
@@ -264,8 +334,13 @@ static void handle_sdl_event(HarnessUIHost *host, const SDL_Event *ev,
         host->quit_requested = true;
         break;
     case SDL_EVENT_WINDOW_RESIZED:
-        harness_lua_call_event(L, "resize", NULL, (int)ev->window.data1, (int)ev->window.data2,
-                               SDL_GetModState(), NULL);
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+    case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+        update_window_scale(host);
+        if (ev->type == SDL_EVENT_WINDOW_RESIZED) {
+            harness_lua_call_event(L, "resize", NULL, (int)ev->window.data1, (int)ev->window.data2,
+                                   SDL_GetModState(), NULL);
+        }
         break;
     case SDL_EVENT_MOUSE_MOTION:
         *mx = ev->motion.x;
@@ -282,8 +357,8 @@ static void handle_sdl_event(HarnessUIHost *host, const SDL_Event *ev,
                                SDL_GetModState(), NULL);
         break;
     case SDL_EVENT_MOUSE_WHEEL:
-        *scroll_x = ev->wheel.x;
-        *scroll_y = ev->wheel.y;
+        *scroll_x += ev->wheel.x * 28.0f;
+        *scroll_y += ev->wheel.y * 28.0f;
         break;
     case SDL_EVENT_TEXT_INPUT:
         harness_lua_call_event(L, "text", NULL, (int)*mx, (int)*my,
@@ -322,6 +397,9 @@ int main(int argc, char *argv[]) {
     memset(&g_host, 0, sizeof(g_host));
     locate_home(g_host.home_dir, sizeof(g_host.home_dir));
     locate_platform(g_host.platform, sizeof(g_host.platform));
+    resolve_lua_dir(g_host.lua_dir, sizeof(g_host.lua_dir));
+    g_host.display_scale = 1.0f;
+    g_host.pixel_density = 1.0f;
     g_host.next_request_id = 0;
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
@@ -334,27 +412,10 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    static const char *const sans_candidates[] = {
-        "/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/TTF/DejaVuSans.ttf",
-        NULL,
-    };
-    static const char *const mono_candidates[] = {
-        "/usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSansMono.ttf",
-        "/usr/share/fonts/TTF/JetBrainsMonoNLNerdFont-Regular.ttf",
-        NULL,
-    };
-    g_host.font_sans = open_font("HARNESS_FONT_SANS", sans_candidates, 16.0f);
-    g_host.font_mono = open_font("HARNESS_FONT_MONO", mono_candidates, 14.0f);
-    if (!g_host.font_sans) {
-        fprintf(stderr, "harness-ui: no sans font found (set HARNESS_FONT_SANS)\n");
-    }
+    harness_ui_init_default_fonts(&g_host);
 
-    SDL_Window *window = SDL_CreateWindow("harness-ui", 1280, 800, SDL_WINDOW_RESIZABLE);
+    SDL_Window *window = SDL_CreateWindow("harness — Dark Mode Chassis", 1280, 800,
+                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window) {
         fprintf(stderr, "harness-ui: SDL_CreateWindow failed: %s\n", SDL_GetError());
         goto fail_fonts;
@@ -367,6 +428,9 @@ int main(int argc, char *argv[]) {
     SDL_StartTextInput(window);
     g_host.window = window;
     g_host.renderer = renderer;
+    g_host.vsync_enabled = SDL_SetRenderVSync(renderer, 1);
+    update_window_scale(&g_host);
+
     g_host.text_engine = TTF_CreateRendererTextEngine(renderer);
     if (!g_host.text_engine) {
         fprintf(stderr, "harness-ui: TTF_CreateRendererTextEngine failed: %s\n", SDL_GetError());
@@ -392,19 +456,16 @@ int main(int argc, char *argv[]) {
         goto fail_arena;
     }
     luaL_openlibs(g_host.L);
-    setup_lua_path(g_host.L);
+    setup_lua_path(g_host.L, g_host.lua_dir);
     harness_lua_register(g_host.L, &g_host, &g_harness_vtable);
-    if (load_lua_entry(g_host.L, "ui/lua/init.lua")) {
+    if (load_lua_entry(g_host.L, g_host.lua_dir)) {
         harness_lua_call_init(g_host.L);
     } else {
-        harness_host_log("warn", "ui/lua/init.lua missing; waiting for hot-reload");
+        harness_host_log("warn", "init.lua missing; waiting for hot-reload");
     }
 
     char harness_dir[2048];
     locate_harness_dir(harness_dir, sizeof(harness_dir), g_host.home_dir);
-    char themes_dir[2160], runtime_ui_dir[2160];
-    snprintf(themes_dir, sizeof(themes_dir), "%s/themes", harness_dir);
-    snprintf(runtime_ui_dir, sizeof(runtime_ui_dir), "%s/ui", harness_dir);
 
 #ifdef _WIN32
     const char *ipc_path = "\\\\.\\pipe\\harnessd";
@@ -413,8 +474,7 @@ int main(int argc, char *argv[]) {
     snprintf(ipc_path, sizeof(ipc_path), "%s/harnessd.sock", harness_dir);
 #endif
     g_host.ipc = ipc_client_new(ipc_path);
-    g_host.hot_reload = hot_reload_new("ui/lua", "ui/lua/blocks", "ui/lua/themes",
-                                       themes_dir, runtime_ui_dir,
+    g_host.hot_reload = hot_reload_new(g_host.lua_dir, harness_dir,
                                        on_reload_request, &g_host);
     if (!g_host.hot_reload) {
         harness_host_log("warn", "hot reload watcher unavailable");
@@ -429,8 +489,10 @@ int main(int argc, char *argv[]) {
 
     while (g_running && !g_host.quit_requested) {
         SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            handle_sdl_event(&g_host, &ev, &mx, &my, &mouse_down, &scroll_x, &scroll_y);
+        if (SDL_WaitEventTimeout(&ev, 16)) {
+            do {
+                handle_sdl_event(&g_host, &ev, &mx, &my, &mouse_down, &scroll_x, &scroll_y);
+            } while (SDL_PollEvent(&ev));
         }
         if (g_host.quit_requested) {
             break;
@@ -472,11 +534,13 @@ int main(int argc, char *argv[]) {
         harness_lua_call_frame(g_host.L, dt_ms, win_w, win_h);
         Clay_RenderCommandArray commands = Clay_EndLayout((float)(dt_ms / 1000.0));
 
-        SDL_SetRenderDrawColor(renderer, 24, 24, 28, 255);
+        SDL_SetRenderDrawColor(renderer, 11, 13, 17, 255);
         SDL_RenderClear(renderer);
         harness_ui_render(&g_host, &commands);
         SDL_RenderPresent(renderer);
-        SDL_Delay(16);
+        if (!g_host.vsync_enabled) {
+            SDL_Delay(16);
+        }
     }
 
     hot_reload_free(g_host.hot_reload);
@@ -484,7 +548,6 @@ int main(int argc, char *argv[]) {
     if (g_host.L) {
         lua_close(g_host.L);
     }
-    goto fail_arena; /* shared cleanup for arena + renderer + fonts */
 
 fail_arena:
     free(g_clay_memory);
@@ -502,18 +565,10 @@ fail_window:
         SDL_DestroyWindow(g_host.window);
     }
 fail_fonts:
+    harness_ui_render_shutdown();
     if (g_host.clipboard_tmp) {
         SDL_free(g_host.clipboard_tmp);
         g_host.clipboard_tmp = NULL;
-    }
-    if (g_host.window) {
-        SDL_StopTextInput(g_host.window);
-    }
-    if (g_host.font_mono) {
-        TTF_CloseFont(g_host.font_mono);
-    }
-    if (g_host.font_sans) {
-        TTF_CloseFont(g_host.font_sans);
     }
     TTF_Quit();
     SDL_Quit();

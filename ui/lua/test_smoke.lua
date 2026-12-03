@@ -10,8 +10,20 @@ package.path = script_dir .. "/?.lua;" .. script_dir .. "/?/init.lua;" .. packag
 -- Host stubs (must exist before requiring modules that call them)
 -- ---------------------------------------------------------------------------
 
-host = { home_dir = function() return "/tmp/kilo/nohome" end,
-         log = function() end, reload_lua = function() end, quit = function() end }
+local font_updates = 0
+local fake_clock = 1000
+host = {
+  home_dir         = function() return "/tmp/kilo/nohome" end,
+  lua_dir          = function() return script_dir end,
+  list_dir         = function() return {} end,
+  set_fonts        = function() font_updates = font_updates + 1; return true end,
+  now_ms           = function() fake_clock = fake_clock + 16; return fake_clock end,
+  display_scale    = function() return 1.0 end,
+  set_window_title = function() end,
+  log              = function() end,
+  reload_lua       = function() end,
+  quit             = function() end,
+}
 
 local next_id = 0
 local sent = {}
@@ -32,7 +44,7 @@ local function find_id(method)
   return nil
 end
 
-local seen_ids, dup_ids, array_padding = {}, {}, {}
+local seen_ids, dup_ids, array_padding, floating_ids, sheen_ids, shadow_ids = {}, {}, {}, {}, {}, {}
 local function note_id(id)
   if type(id) ~= "string" then return end
   if seen_ids[id] then dup_ids[#dup_ids + 1] = id else seen_ids[id] = true end
@@ -46,16 +58,24 @@ local function check_padding(o)
 end
 local click_handlers = {}
 ui = {
-  box = function(o, fn) note_id(o.id); check_padding(o); if fn then fn() end end,
+  box = function(o, fn)
+    note_id(o.id)
+    check_padding(o)
+    if o and o.floating and o.id then floating_ids[o.id] = true end
+    if o and o.sheen and o.id then sheen_ids[o.id] = true end
+    if o and o.shadow and o.id then shadow_ids[o.id] = true end
+    if fn then fn() end
+  end,
   text = function() end,
   scroll = function(id, o, fn) note_id(id); check_padding(o); if fn then fn() end end,
   input = function(id, o) note_id(id); check_padding(o); return (o and o.value) or "" end,
   on_click = function(id, fn) click_handlers[id] = fn end,
-  is_hovered = function() return false end,
+  is_hovered = function(id) return id == "ch_c1" end,
   focus = function() end,
   focused_id = function() return nil end,
   set_clipboard = function() end,
   get_clipboard = function() return "" end,
+  measure_text = function() return { width = 10, height = 16 } end,
 }
 
 -- ---------------------------------------------------------------------------
@@ -145,22 +165,51 @@ Ipc.handle_line('{"jsonrpc":"2.0","id":' .. eid .. ',"error":{"code":-32000,"mes
 ok(State.data.last_error == "boom", "RPC error -> last_error")
 
 -- ---------------------------------------------------------------------------
--- 2) Theme/density persist across a simulated hot-reload
+-- 2) 5-pillar Style + density persist across simulated hot-reload & fallback
 -- ---------------------------------------------------------------------------
 
+local Style = require("style")
 local Theme = require("theme")
-Theme.init()
-ok(Theme.set_density("compact"), "set_density compact")
+Style.init()
+ok(Style.resolved().theme_name == "chassis_dark", "default theme is chassis_dark")
+ok(Style.resolved().theme.text.fg_accent == "#4C9AFFFF", "chassis_dark accent is Precision Cobalt")
+ok(Style.resolved().theme.text.btn_text == "#090C11FF", "chassis_dark btn_text defined")
+ok(Style.set("themes", "tactical_hud"), "set theme tactical_hud")
+ok(Style.resolved().theme.text.fg_accent == "#FFB000FF", "tactical_hud amber accent loaded")
+ok(Style.set("themes", "oscilloscope"), "set theme oscilloscope")
+ok(Style.resolved().theme.text.fg_accent == "#00FF66FF", "oscilloscope phosphor green accent loaded")
+ok(Style.set_density("compact"), "set_density compact")
 ok(Theme.set_theme("solarized_dark"), "set_theme solarized_dark")
-ok(Theme.density() == "compact" and Theme.current().name == "solarized_dark", "pre-reload selection")
+ok(Style.set("shapes", "sharp"), "set shape sharp")
+ok(Style.set("fonts", "editorial"), "set font editorial")
+ok(Style.set("icons", "ascii"), "set icons ascii")
+ok(Style.set("motion", "reduced"), "set motion reduced")
+ok(font_updates > 0, "host.set_fonts invoked")
+local bad_ok = Style.set("themes", "does_not_exist_pack")
+ok(not bad_ok and Style.resolved().theme_name == "solarized_dark", "missing pack fails cleanly without breaking state")
 
 for k, _ in pairs(package.loaded) do
   if k ~= "state" then package.loaded[k] = nil end
 end
+local Style2 = require("style")
 local Theme2 = require("theme")
-Theme2.init()
+Style2.init()
+local r2 = Style2.resolved()
 ok(Theme2.density() == "compact", "density persists across reload (got " .. tostring(Theme2.density()) .. ")")
-ok(Theme2.current() and Theme2.current().name == "solarized_dark", "theme persists across reload")
+ok(r2.theme_name == "solarized_dark", "theme persists across reload")
+ok(r2.shape_name == "sharp", "shape persists across reload")
+ok(r2.font_name == "editorial", "font persists across reload")
+ok(r2.icon_name == "ascii", "icons persist across reload")
+ok(r2.motion_name == "reduced", "motion persists across reload")
+ok(Style2.icon("approve") == "[+]", "ascii icon pack active after reload")
+
+-- Restore Dark Mode Chassis defaults before render pass.
+Style2.set("themes", "chassis_dark")
+Style2.set("shapes", "precision")
+Style2.set("fonts", "instrument")
+Style2.set("icons", "geometric")
+Style2.set("motion", "snappy")
+Style2.set_density("comfortable")
 
 -- ---------------------------------------------------------------------------
 -- 3) Multi-block render: no array paddings, no duplicate Clay IDs
@@ -179,6 +228,8 @@ d.create_name = "dm-coder"
 d.create_bots = { "coder" }
 d.palette_open = true
 d.palette_query = ""
+d.style_open = true
+d.rail_collapsed = false
 d.channels = { { id = "c1", name = "general", kind = "channel", max_hops = 8, bots = { "coder" } } }
 d.bots = { { id = "coder", name = "coder", status = "idle", trust_mode = "workspace", workspace_root = "/work" } }
 d.active_channel_id = "c1"
@@ -187,7 +238,7 @@ d.messages = { c1 = { { id = "m1", channel_id = "c1", sender_type = "bot", sende
   hop_count = 1, created_at = "t", chain_paused = true } } }
 d.blocks = { m1 = {
   { id = "b_md", block_type = "markdown", seq = 0,
-    payload = { text = "# T\ninline `c`\n```\na\n```\ntext\n```\nb\n```\n", streaming = false } },
+    payload = { text = "# T\n**bold** `c`\n> quoted\n- item\n```\na\n```\ntext\n```\nb\n```\n", streaming = false } },
   { id = "b_t", block_type = "terminal", seq = 1,
     payload = { call_id = "x", tool = "bash", command = "ls", stdout = "ok\n", stderr = "", exit_code = 0, running = false } },
   { id = "b_d", block_type = "diff", seq = 2,
@@ -198,14 +249,28 @@ d.blocks = { m1 = {
       reason = "r", status = "pending", note = "" } },
 } }
 
-seen_ids, dup_ids, array_padding = {}, {}, {}
+seen_ids, dup_ids, array_padding, floating_ids, sheen_ids, shadow_ids = {}, {}, {}, {}, {}, {}
 harness.on_frame(16, 1200, 800)
 ok(#dup_ids == 0, "no duplicate Clay IDs (dupes: " .. table.concat(dup_ids, ",") .. ")")
 ok(#array_padding == 0, "no array-style padding tables (" .. #array_padding .. ")")
+ok(floating_ids["palette_overlay"] and floating_ids["style_overlay"] and floating_ids["create_overlay"],
+   "modals render as floating overlays")
+ok(sheen_ids["style_modal"] and sheen_ids["msg_m1"] and sheen_ids["b_t_hdr"],
+   "sheen decor emitted on cards and modals")
+ok(shadow_ids["palette"] and shadow_ids["style_modal"] and shadow_ids["b_a_wrap"],
+   "shadow decor emitted on modals and elevated cards")
+
+-- Also verify empty-channel Telemetry Strip renders cleanly without dup IDs.
+d.palette_open, d.style_open, d.create_modal = false, false, false
+d.messages.c1 = {}
+seen_ids, dup_ids, array_padding = {}, {}, {}
+harness.on_frame(16, 1200, 800)
+ok(#dup_ids == 0 and sheen_ids["empty_well"] ~= nil, "empty telemetry strip renders cleanly")
 
 -- Static scan: no `padding = { <digit>` in shipped Lua.
 local files = {
-  "layout.lua", "palette.lua", "theme.lua", "presets.lua", "state.lua", "ipc.lua", "init.lua", "ansi.lua",
+  "layout.lua", "palette.lua", "style.lua", "theme.lua", "widgets.lua", "motion.lua",
+  "presets.lua", "state.lua", "ipc.lua", "init.lua", "ansi.lua",
   "blocks/markdown.lua", "blocks/terminal.lua", "blocks/diff.lua", "blocks/approval.lua",
 }
 for _, rel in ipairs(files) do

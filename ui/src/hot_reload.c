@@ -20,13 +20,14 @@
 #define HARNESS_USE_INOTIFY 1
 #endif
 
-#define WATCH_COUNT 5
+#define WATCH_CAP 16
 #define DEBOUNCE_MS 40
 #define POLL_INTERVAL_MS 200
 
 struct HotReload {
-    char *dirs[WATCH_COUNT];
-    time_t mtimes[WATCH_COUNT];
+    char *dirs[WATCH_CAP];
+    int count;
+    time_t mtimes[WATCH_CAP];
     double last_poll_ms;
     double last_change_ms;
     void (*on_change)(void *userdata);
@@ -34,20 +35,35 @@ struct HotReload {
     bool forced;
 #ifdef HARNESS_USE_INOTIFY
     int fd;
-    int wd[WATCH_COUNT];
+    int wd[WATCH_CAP];
 #endif
 };
 
-static char *dup_string(const char *s) {
-    if (!s) {
+static char *dup_fmt(const char *base, const char *sub) {
+    if (!base || !*base) {
         return NULL;
     }
-    size_t n = strlen(s) + 1;
+    size_t n = strlen(base) + (sub ? strlen(sub) + 2 : 1);
     char *out = (char *)malloc(n);
-    if (out) {
-        memcpy(out, s, n);
+    if (!out) {
+        return NULL;
+    }
+    if (sub && *sub) {
+        snprintf(out, n, "%s/%s", base, sub);
+    } else {
+        snprintf(out, n, "%s", base);
     }
     return out;
+}
+
+static void add_watch_dir(HotReload *h, const char *base, const char *sub) {
+    if (!h || h->count >= WATCH_CAP || !base || !*base) {
+        return;
+    }
+    char *p = dup_fmt(base, sub);
+    if (p) {
+        h->dirs[h->count++] = p;
+    }
 }
 
 #ifndef HARNESS_USE_INOTIFY
@@ -60,44 +76,48 @@ static time_t dir_mtime(const char *path) {
 }
 #endif
 
-HotReload *hot_reload_new(const char *project_lua_dir,
-                          const char *project_blocks_dir,
-                          const char *project_themes_dir,
-                          const char *home_themes_dir,
-                          const char *home_ui_dir,
+HotReload *hot_reload_new(const char *lua_dir,
+                          const char *harness_dir,
                           void (*on_change)(void *userdata),
                           void *userdata) {
     HotReload *h = (HotReload *)calloc(1, sizeof(*h));
     if (!h) {
         return NULL;
     }
-    h->dirs[0] = dup_string(project_lua_dir);
-    h->dirs[1] = dup_string(project_blocks_dir);
-    h->dirs[2] = dup_string(project_themes_dir);
-    h->dirs[3] = dup_string(home_themes_dir);
-    h->dirs[4] = dup_string(home_ui_dir);
+    static const char *const lua_subs[] = {
+        NULL, "blocks", "themes", "shapes", "fonts", "icons", "motion", NULL,
+    };
+    static const char *const user_subs[] = {
+        "themes", "shapes", "fonts", "icons", "motion", "ui", NULL,
+    };
+    add_watch_dir(h, lua_dir, NULL);
+    for (int i = 1; lua_subs[i]; i++) {
+        add_watch_dir(h, lua_dir, lua_subs[i]);
+    }
+    for (int i = 0; user_subs[i]; i++) {
+        add_watch_dir(h, harness_dir, user_subs[i]);
+    }
+
     h->on_change = on_change;
     h->userdata = userdata;
     h->last_change_ms = -1e9;
 
 #ifdef HARNESS_USE_INOTIFY
     h->fd = -1;
-    for (int i = 0; i < WATCH_COUNT; i++) {
+    for (int i = 0; i < WATCH_CAP; i++) {
         h->wd[i] = -1;
     }
     h->fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
     if (h->fd >= 0) {
         uint32_t mask = IN_CLOSE_WRITE | IN_MODIFY | IN_CREATE | IN_DELETE |
                         IN_DELETE_SELF | IN_MOVED_TO | IN_MOVED_FROM;
-        for (int i = 0; i < WATCH_COUNT; i++) {
-            if (h->dirs[i]) {
-                h->wd[i] = inotify_add_watch(h->fd, h->dirs[i], mask);
-            }
+        for (int i = 0; i < h->count; i++) {
+            h->wd[i] = inotify_add_watch(h->fd, h->dirs[i], mask);
         }
     }
 #else
-    for (int i = 0; i < WATCH_COUNT; i++) {
-        h->mtimes[i] = h->dirs[i] ? dir_mtime(h->dirs[i]) : (time_t)-1;
+    for (int i = 0; i < h->count; i++) {
+        h->mtimes[i] = dir_mtime(h->dirs[i]);
     }
 #endif
     return h;
@@ -124,7 +144,6 @@ static void poll_inotify(HotReload *h, double now_ms) {
         bool relevant = false;
         for (char *p = buf; p < buf + n;) {
             struct inotify_event *ev = (struct inotify_event *)p;
-            /* Reload on .lua changes, or when a watched dir itself changes. */
             if ((ev->mask & (IN_DELETE_SELF | IN_MOVE_SELF)) ||
                 (ev->len > 0 && strstr(ev->name, ".lua") != NULL)) {
                 relevant = true;
@@ -140,10 +159,7 @@ static void poll_inotify(HotReload *h, double now_ms) {
 static void refresh_watches(HotReload *h) {
     uint32_t mask = IN_CLOSE_WRITE | IN_MODIFY | IN_CREATE | IN_DELETE |
                     IN_DELETE_SELF | IN_MOVED_TO | IN_MOVED_FROM;
-    for (int i = 0; i < WATCH_COUNT; i++) {
-        if (!h->dirs[i]) {
-            continue;
-        }
+    for (int i = 0; i < h->count; i++) {
         if (h->wd[i] < 0) {
             h->wd[i] = inotify_add_watch(h->fd, h->dirs[i], mask);
         }
@@ -173,8 +189,8 @@ void hot_reload_poll(HotReload *h, double now_ms) {
         return;
     }
     h->last_poll_ms = now_ms;
-    for (int i = 0; i < WATCH_COUNT; i++) {
-        time_t mtime = h->dirs[i] ? dir_mtime(h->dirs[i]) : (time_t)-1;
+    for (int i = 0; i < h->count; i++) {
+        time_t mtime = dir_mtime(h->dirs[i]);
         if (mtime != h->mtimes[i]) {
             h->mtimes[i] = mtime;
             notify(h, now_ms);
@@ -198,7 +214,7 @@ void hot_reload_free(HotReload *h) {
         close(h->fd);
     }
 #endif
-    for (int i = 0; i < WATCH_COUNT; i++) {
+    for (int i = 0; i < h->count; i++) {
         free(h->dirs[i]);
     }
     free(h);

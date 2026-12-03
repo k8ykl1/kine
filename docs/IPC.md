@@ -103,14 +103,15 @@ Registered into Lua by `harness_lua_register` (see `ui/include/lua_api.h`).
 
 | Call | Notes |
 | --- | --- |
-| `ui.box(opts, children_fn)` | `opts`: `id`, `dir` (`"row"`\|`"col"`), `width`/`height` (`"fit"`\|`"grow"`\|number), `padding` (number or `{l,r,t,b}`), `gap`, `bg` (`"#RRGGBBAA"`), `border` (`{color,width}`), `radius`, `align_x`, `align_y` |
-| `ui.text(str, opts)` | `opts`: `color`, `size`, `font` (`"sans"`\|`"mono"`), `wrap` (`"words"`\|`"none"`), `align` |
-| `ui.scroll(id, opts, children_fn)` | `opts`: `width`, `height`, `vertical`, `horizontal`, `auto_bottom`, `padding`, `gap`, `bg` |
-| `ui.input(id, opts) -> text` | `opts`: `value`, `placeholder`, `multiline`, `width`, `height`, `bg`, `color`, `size`, `font`, `on_change`, `on_submit` |
+| `ui.box(opts, children_fn)` | `opts`: `id`, `dir` (`"row"`\|`"col"`), `width`/`height` (`"fit"`\|`"grow"`\|number), `padding` (number or `{l,r,t,b}`), `gap`, `bg` (`"#RRGGBBAA"`), `border` (`{color,width}` where `width` is number or `{l,r,t,b}`), `radius` (number or `{tl,tr,bl,br}`), `align_x`, `align_y`, `floating`, `z_index`, `offset`, `clip` |
+| `ui.text(str, opts)` | `opts`: `color`, `size`, `font` (`"sans"`\|`"mono"`\|`"display"`), `weight` (`"normal"`\|`"bold"`\|`"italic"`\|`"bold_italic"`), `line_height`, `letter_spacing`, `wrap` (`"words"`\|`"none"`), `align` |
+| `ui.scroll(id, opts, children_fn)` | `opts`: `width`, `height`, `vertical`, `horizontal`, `auto_bottom` (sticky), `padding`, `gap`, `bg`, `border`, `radius`, `scrollbar` (`{thumb,width}`) |
+| `ui.input(id, opts) -> text` | `opts`: `value`, `placeholder`, `placeholder_color`, `multiline`, `width`, `height`, `padding`, `bg`, `color`, `border`, `focus_border`, `radius`, `size`, `font`, `weight`, `on_change`, `on_submit` |
 | `ui.on_click(id, fn)` | Register a click callback for element `id` in the current frame |
 | `ui.is_hovered(id) -> bool` | |
-| `ui.focus(id)` / `ui.focused_id()` | Move / query focus |
+| `ui.focus(id)` / `ui.focused_id()` | Move / query focus (`nil` clears focus) |
 | `ui.set_clipboard(str)` / `ui.get_clipboard() -> str` | SDL clipboard |
+| `ui.measure_text(str, opts) -> {width,height}` | Measure rendered text metrics |
 
 ### `ipc.*` — daemon wire
 
@@ -136,5 +137,11 @@ Registered into Lua by `harness_lua_register` (see `ui/include/lua_api.h`).
 | `host.log(level, msg)` | `level`: `"debug"`\|`"info"`\|`"warn"`\|`"error"` |
 | `host.platform() -> string` | `"linux"` \| `"macos"` \| `"windows"` |
 | `host.home_dir() -> string` | Resolved user home directory |
-| `host.reload_lua()` | Trigger a manual hot-reload of `ui/lua/` & `~/.harness/themes/` |
+| `host.lua_dir() -> string` | Resolved Lua UI root (`$HARNESS_LUA_DIR`, `./ui/lua`, or `$(PREFIX)/share/harness/lua`) |
+| `host.list_dir(path) -> table` | Sorted filenames in `path` (drop-in pack discovery) |
+| `host.set_fonts(spec_tbl) -> bool` | Apply `{sans,sans_bold,sans_italic,mono,mono_bold,display,display_bold}` with fallback |
+| `host.now_ms() -> number` | Monotonic millisecond clock |
+| `host.display_scale() -> number` | Window display scale factor |
+| `host.set_window_title(str)` | Set OS window title |
+| `host.reload_lua()` | Trigger a manual hot-reload of Lua UI & `~/.harness/` |
 | `host.quit()` | Request a clean UI shutdown (daemon keeps running) |

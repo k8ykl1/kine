@@ -47,8 +47,12 @@ make vendor-clay
 # 2. Build both binaries into ./bin
 make all            # == make daemon ui
 
-# 3. Run the test suites
+# 3. Run the test suites & live E2E
 make test           # == make test-daemon test-lua
+make e2e            # live daemon + mock LLM + headless UI smoke
+
+# 4. Optional system install (default PREFIX=/usr/local)
+sudo make install
 ```
 
 Run the daemon and the UI in two terminals:
@@ -58,12 +62,12 @@ Run the daemon and the UI in two terminals:
 make daemon
 ./bin/harnessd
 
-# Terminal 2 — desktop UI (connects automatically)
+# Terminal 2 — desktop UI (connects automatically; uses HARNESS_LUA_DIR or ./ui/lua or $(PREFIX)/share/harness/lua)
 make ui
 ./bin/harness-ui
 ```
 
-The left-rail status dot turns green once the UI is connected.
+The left-rail status indicator turns green (`ONLINE`) once the UI is connected. The default visual theme is **"Dark Mode Chassis"** backed by five independent hot-reloadable Lua pillars (`themes`, `shapes`, `fonts`, `icons`, `motion`).
 
 ## Adding a bot
 
@@ -92,12 +96,13 @@ Reload bots from the command palette (`Reload Bots`) or restart `harnessd`.
 ## Repository layout
 
 ```text
-Makefile                 # build / test / vendor-clay
+Makefile                 # build / test / vendor-clay / cross-daemon / e2e / install
+bash/e2e_test.sh         # automated live daemon + mock LLM + UI E2E harness
 daemon/                  # Go harnessd (store, dispatch, tools, interfaces)
-ui/include/lua_api.h     # C-to-Lua API contract (owned by Antigravity)
-ui/src/                  # C99 SDL3/Clay/LuaJIT host
-ui/lua/                  # hot-reloadable Lua UI (Kilo Code owns)
-docs/                    # this documentation
+ui/include/lua_api.h     # C-to-Lua API contract
+ui/src/                  # C99 SDL3/Clay/LuaJIT host (rounded rects, HiDPI, font cache)
+ui/lua/                  # hot-reloadable 5-pillar Lua UI (themes/shapes/fonts/icons/motion)
+docs/                    # user, theming, architecture, IPC, and GUI specs
 examples/                # bot.toml + system.md templates
 ```
 

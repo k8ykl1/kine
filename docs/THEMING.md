@@ -1,61 +1,51 @@
-# Theming & Density Presets
+# Theming & 5-Pillar Modular Customization
 
-The harness UI is styled entirely by hot-reloadable Lua files. Editing any
-theme or preset file applies in under 10 ms without dropping the `harnessd`
-socket or losing UI state.
+The harness UI defaults to **"Dark Mode Chassis"** (matte anodized charcoal surfaces, recessed wells, 1px hairline seams) and decouples styling into **five independent, hot-reloadable Lua pillars** plus **three density presets**. Editing or switching any layer applies live in under 10 ms without dropping the `harnessd` socket or losing UI state.
 
-## Where files live
+## 1. The Five Modular Pillars
 
-| Location | Purpose |
-| --- | --- |
-| `ui/lua/themes/*.lua` | Built-in themes shipped with the app |
-| `ui/lua/presets.lua` | The 3 fixed density presets |
-| `~/.harness/themes/<name>.lua` | User overrides (deep-merged over the built-in of the same name) |
-| `~/.harness/ui/` | User Lua UI overrides |
+| Pillar | Built-in Dir | User Drop-in Dir | Built-in Packs |
+| --- | --- | --- | --- |
+| **1. Palette & Surfaces** | `ui/lua/themes/*.lua` | `~/.harness/themes/` | `chassis_dark` *(default)*, `discord_dark`, `solarized_dark` |
+| **2. Shapes & Geometry** | `ui/lua/shapes/*.lua` | `~/.harness/shapes/` | `precision` *(default)*, `sharp`, `soft`, `brutalist` |
+| **3. Typography & Fonts** | `ui/lua/fonts/*.lua` | `~/.harness/fonts/` | `instrument` *(default)*, `editorial`, `compact_mono` |
+| **4. Iconography** | `ui/lua/icons/*.lua` | `~/.harness/icons/` | `geometric` *(default)*, `ascii`, `nerd` |
+| **5. Motion & Timing** | `ui/lua/motion/*.lua` | `~/.harness/motion/` | `snappy` *(default)*, `fluid`, `reduced` |
 
-A user file at `~/.harness/themes/discord_dark.lua` is merged **on top of**
-the built-in `discord_dark` theme, so you only need to specify the tokens you
-want to change.
+Any `*.lua` file dropped into `~/.harness/<pillar>/` is discovered automatically via `host.list_dir` and appears in both the **Style Customizer** (`Cmd/Ctrl + ,` or rail `Style` button) and the **Command Palette** (`Cmd/Ctrl + K`).
 
-## Theme token schema
+## 2. Theme Token Schema
 
-Every theme returns a table with these semantic groups. Colors are
-`"#RRGGBBAA"` strings.
+Colors use `"#RRGGBBAA"` hex strings. Partial user overrides in `~/.harness/themes/<name>.lua` are deep-merged onto the base pack (`chassis_dark` defaults fill any omitted token):
 
 ```lua
 return {
   name = "my_theme",
-
   surface = {
-    bg_rail, bg_main, bg_inspector, bg_card,
-    bg_input, bg_hover, bg_active, bg_modal,
+    bg_chassis, bg_rail, bg_main, bg_inspector,
+    bg_well, bg_card, bg_input, bg_hover, bg_active, bg_modal, bg_badge,
   },
-
   text = {
-    fg_primary, fg_muted, fg_dim,
-    fg_accent, fg_danger, fg_success, fg_warn,
+    fg_primary, fg_muted, fg_dim, fg_accent, fg_danger, fg_success, fg_warn,
   },
-
-  status = {           -- live status dots
+  status = {
     idle, thinking, tool_running, waiting_approval, error,
   },
-
   diff = {
-    diff_add_bg, diff_add_fg,
-    diff_del_bg, diff_del_fg,
-    diff_hunk_fg,
+    diff_add_bg, diff_add_fg, diff_del_bg, diff_del_fg, diff_hunk_fg,
   },
-
-  border = { subtle },
-
-  radius = { sm, md, lg },
+  border = { subtle, strong, focus, warn },
 }
 ```
 
-## Density presets
+## 3. Shapes, Typography, Icons & Motion Packs
 
-Presets control spacing and density, independent of colors. Select one from
-the left rail or the command palette (`Cmd/Ctrl+K`).
+- **Shapes (`shapes/*.lua`):** `radius.{xs,sm,md,lg,pill}`, `border.{hairline,focus,accent,divider}`, `spacing_scale`.
+- **Fonts (`fonts/*.lua`):** `spec = { sans, sans_bold, sans_italic, mono, mono_bold, display, display_bold }` (font filename/stem or full path, synced via `host.set_fonts` with automatic fallback to system defaults) + `roles.{prose,mono,display,section}`.
+- **Icons (`icons/*.lua`):** `glyphs` map keyed by semantic intent (`channel`, `dm`, `bot`, `rail_open`, `rail_close`, `palette`, `inspector`, `style`, `send`, `approve`, `approve_session`, `deny`, `kill`, `copy`, `expand`, `collapse`, `plus`, `delete`, `warn`, `cron`, `fsnotify`, `webhook`, `status_*`).
+- **Motion (`motion/*.lua`):** `hover_ms`, `modal_ms`, `pulse_ms`, `reduced` (`true` disables transitions and status pulses).
+
+## 4. Density Presets
 
 | Preset | Rail | Inspector | Row gap | Msg pad | Font | Auto-collapse tools | Single-line meta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -63,25 +53,6 @@ the left rail or the command palette (`Cmd/Ctrl+K`).
 | `comfortable` | yes | no | 8 | 10 | 15 | no | no |
 | `zen` | no | no | 10 | 12 | 15 | no | no |
 
-`zen` hides both side panels to maximize the message stream.
+## 5. Graceful Fallbacks & Hot Reload
 
-## Live editing tips
-
-1. Copy a built-in theme to `~/.harness/themes/` and edit the copy.
-2. Change a single token (e.g. `fg_accent`) and save — the UI updates instantly.
-3. To reset, delete your override file; the built-in is used again.
-4. Theme and preset selection persist across reloads because UI state is kept
-   in `_G.__HARNESS_STATE`.
-
-## Programmatic API
-
-The `theme` module (see `ui/lua/theme.lua`) mirrors the host `theme.*` API:
-
-```lua
-theme.load(name)        -- -> merged theme table, err
-theme.current()         -- -> active theme table
-theme.set_theme(name)   -- switch theme
-theme.set_density(p)    -- "compact" | "comfortable" | "zen"
-theme.density()         -- -> active preset name
-theme.resolved()        -- -> { theme, preset, density, name }
-```
+If a custom pack contains syntax errors or references a missing font file, `ui/lua/style.lua` and the C99 host log a warning and fall back cleanly to the Dark Mode Chassis defaults without crashing or breaking layout. All 5 pillar selections and density persist across reloads in `_G.__HARNESS_STATE`.

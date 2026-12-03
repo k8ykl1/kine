@@ -23,7 +23,13 @@ local function default_state()
     draft             = "",
     collapsed         = {},   -- [block_id] = true
     density           = "comfortable",
-    theme_name        = "discord_dark",
+    theme_name        = "chassis_dark",
+    shape_name        = "precision",
+    font_name         = "instrument",
+    icon_name         = "geometric",
+    motion_name       = "snappy",
+    rail_collapsed    = false,
+    style_open        = false,
     last_error        = "",   -- last RPC error string, shown in the banner
     create_modal      = false, -- channel/DM creation prompt open
     create_kind       = "channel",
