@@ -1,0 +1,28 @@
+# Agent coordination (local only)
+.agents/
+
+# Build artifacts
+bin/
+dist/
+*.o
+*.so
+*.dylib
+*.dll
+*.exe
+harnessd
+harness-ui
+
+# Local runtime & database files
+.harness/
+.harness-trash/
+*.db
+*.db-wal
+*.db-shm
+
+# Logs
+bash/*.log
+*.log
+
+# Vendored Clay headers (fetched via `make vendor-clay` or manually placed)
+ui/vendor/clay/clay.h
+ui/vendor/clay/clay_renderer_SDL3.c

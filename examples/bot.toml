@@ -1,0 +1,28 @@
+# Example bot configuration — copy to ~/.harness/bots/<name>/bot.toml
+# Matches .agents/SPEC.md §4.
+
+name = "coder"
+display_name = "Coder Bot"
+workspace = "/path/to/project"
+trust_mode = "workspace"          # "ask" | "workspace" | "autonomous"
+
+[provider]
+type = "openai_compat"            # "openai_compat" | "anthropic" | "gemini"
+base_url = "http://127.0.0.1:11434/v1"
+api_key_env = "OPENAI_API_KEY"    # optional for local providers (ollama/llama-server/vllm/lmstudio)
+model = "qwen2.5-coder:14b"
+temperature = 0.2
+max_tokens = 4096
+native_tools = true               # false forces bracket syntax instructions only
+
+[tools]
+allowed_bash_prefixes = ["git status", "git diff", "ls", "rg", "go test"]
+python_venv = ""                  # empty = per-bot managed venv under ~/.harness/bots/<name>/venv
+command_timeout_sec = 60
+hard_delete_allowed = false
+
+[[triggers]]
+kind = "cron"                     # "cron" | "fsnotify" | "webhook"
+channel = "ops"
+schedule = "0 * * * *"
+prompt = "Check repo health."
